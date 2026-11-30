@@ -123,15 +123,17 @@ test('品牌版本号与待办：显示版本、无分类、可点状态图标',
   assert.doesNotMatch(SOURCE, /draggable:/, '不再使用拖拽分类');
 });
 
-test('样式：Dusk 暗色玻璃设计系统（石板 / 烟熏玻璃 / bone / 双信号）', () => {
-  for (const token of ['#14141c', '#b9b8ff', '#ffd2a1', '#f3f0ea']) {
-    assert.ok(SOURCE.includes(token), `缺少 Dusk 调色板 ${token}`);
+test('样式：Coral 毛毡桌面 / 棉纸文具 / letterpress 设计系统', () => {
+  for (const token of ['#ece6dc', '#fdfbf7', '#24211e', '#b34a34', '#8d7a62']) {
+    assert.ok(SOURCE.includes(token), `缺少 Coral 调色板 ${token}`);
   }
-  assert.ok(SOURCE.includes('Wix Madefor'), '标题/正文必须使用 Dusk 的 Wix Madefor 字体栈');
-  assert.ok(SOURCE.includes('backdrop-filter'), '必须使用烟熏玻璃材质');
-  assert.ok(SOURCE.includes('--dw-well'), '必须包含 bone well 浅色表面');
-  assert.ok(SOURCE.includes('.dw-note--tone-'), '便签必须有 tone 钩子（由 Dusk 层统一表面）');
-  assert.ok(SOURCE.includes('.dw-fab'), '必须保留「钉一张」浮动按钮');
+  assert.ok(SOURCE.includes('General Sans'), '必须使用 Coral 的 General Sans 字体栈');
+  assert.ok(SOURCE.includes('Geist Mono'), '数字/标签必须使用 Geist Mono 字体栈');
+  assert.ok(SOURCE.includes('--dw-cotton-tex'), '棉纸必须有本地生成纹理');
+  assert.ok(SOURCE.includes('--dw-felt-tex'), '桌面必须有本地生成毛毡纹理');
+  assert.ok(SOURCE.includes('--dw-edge-stock'), '纸张必须有受光边与压印边');
+  assert.ok(SOURCE.includes('CORAL'), '必须包含 Coral 主题覆盖层');
+  assert.ok(SOURCE.includes('.dw-fab'), '必须保留「钉一张」主操作');
   assert.ok(SOURCE.includes('.dw-todo__status'), '待办必须有逐行状态控件');
   for (const name of ['dw-note__text', 'dw-todo__text', 'dw-letter__text']) {
     const rule = (SOURCE.match(new RegExp(`(?:^|\\n)\\.${name} \\{[\\s\\S]*?\\}`)) || [''])[0];

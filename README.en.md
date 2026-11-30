@@ -1,8 +1,8 @@
 # Ding Wall · 钉一钉
 
-**A calm, dusk-toned shared wall for small teams — as a DeepSeek Harness panel plugin.**
+**A warm-grey desk wall for small teams — as a DeepSeek Harness panel plugin.**
 
-Dark slate, smoked glass and a bone-toned mailbox, with two signals: periwinkle and apricot. Ideas, to-dos and anonymous notes stay quietly on one wall, synced in real time.
+Three cotton-paper objects on a felt desk: notes, a ruled to-do sheet and an envelope. Letterpress controls, one ink board, and coral reserved for what is settled. Ideas, to-dos and anonymous notes share the same desk, synced in real time.
 
 The plugin connects to the team wall by default: enter the team access code once on first open. You can switch back to a local-only wall if you prefer.
 
@@ -48,12 +48,12 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 
 ## Features
 
-- **Ideas as sticky notes** — one click to pin a thought; drag the wall into a calm paper workspace.
+- **Ideas as index cards** — one click to put a thought on the desk; open it to pin, edit or remove.
 - **To-dos as index cards** — every line has its own status icon; tap it to cycle Not started / In progress / Done.
 - **Anonymous mailbox** — opinions are posted without an author; the server does not store who wrote them. Open a letter to delete it (team moderation; still no author stored).
 - **Real-time team pulse** — presence, activity bars and a hand-drawn weekly rhythm.
 - **Morning paper** — a broadsheet view for stand-ups, refreshed daily.
-- **Dusk visual system** — dark slate, smoked glass, bone wells, periwinkle/apricot signals and restrained labels.
+- **Coral visual system** — felt desk, cotton stationery, letterpress controls, an ink board, and coral spent only on settled states.
 - **Team wall by default** — installation connects to the team wall; enter the access code once and it stays on this machine. A local-only wall is still available.
 - **Bilingual UI** — 简体中文 / English, following the Harness locale.
 
