@@ -143,6 +143,15 @@ test('样式：Coral 毛毡桌面 / 棉纸文具 / letterpress 设计系统', ()
   }
 });
 
+test('交互：便签详情弹窗 / 桌面顶栏拖拽区', () => {
+  assert.ok(SOURCE.includes('function IdeaDetailSheet'), '必须提供便签详情弹窗');
+  assert.ok(SOURCE.includes('dw-card--idea'), '便签详情必须有独立弹窗样式');
+  assert.ok(SOURCE.includes('actions.openIdea'), '点击便签必须打开详情');
+  assert.ok(SOURCE.includes('dw-idea-detail__text'), '详情必须完整展示便签正文');
+  assert.ok(SOURCE.includes('-webkit-app-region: drag'), '插件顶栏必须可拖动窗口');
+  assert.ok(SOURCE.includes('-webkit-app-region: no-drag'), '顶栏内控件必须禁用拖动区域');
+});
+
 test('产物纯净：无 import、无 Node/平台包、无外链请求', () => {
   assert.ok(!/^\s*import\s/m.test(SOURCE), '浏览器 bundle 不能有 import 语句');
   assert.ok(!/require\(['"](?!react['"])/.test(SOURCE), '不能 require 平台包之外的模块');

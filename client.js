@@ -56,6 +56,8 @@ window.__ModuleLoader__.load({
       save: '保存',
       cancel: '取消',
       open: '展开',
+      viewDetail: '查看详情',
+      ideaDetailTitle: '便签详情',
       close: '收起',
       fold: '合上',
       read: '拆开读',
@@ -211,6 +213,8 @@ window.__ModuleLoader__.load({
       save: 'Save',
       cancel: 'Cancel',
       open: 'Open',
+      viewDetail: 'View note',
+      ideaDetailTitle: 'Note details',
       close: 'Close',
       fold: 'Fold',
       read: 'Read',
@@ -4061,6 +4065,165 @@ window.__ModuleLoader__.load({
 .dw-root .dw-emoji { font-family: var(--dw-font-body); font-size: 16px; line-height: 1; }
 .dw-root .dw-toast__action { font-family: var(--dw-font-body); font-size: 12px; font-weight: 500; }
 
+
+/* ============================================================
+   便签详情 / 顶部拖拽
+   ============================================================ */
+.dw-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.dw-note { cursor: pointer; }
+.dw-note:focus-visible { outline: 2px solid var(--dw-red); outline-offset: 2px; }
+.dw-card--idea {
+  display: flex;
+  flex-direction: column;
+  width: min(680px, calc(100% - 32px));
+  max-height: min(84%, 760px);
+  padding: 22px 24px 16px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.dw-idea-detail__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--dw-rule);
+}
+.dw-idea-detail__face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: #f6f1eb;
+  background-image: var(--dw-cotton-tex);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 251, 0.9), 0 0 0 0.5px rgba(64, 46, 37, 0.2);
+  font-size: 17px;
+  filter: grayscale(1);
+  opacity: 0.85;
+}
+.dw-idea-detail__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+.dw-idea-detail__who strong {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--dw-print);
+}
+.dw-idea-detail__meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-family: var(--dw-font-mono);
+  font-size: 9.5px;
+  line-height: 1.2;
+  color: var(--dw-ink-faint);
+}
+.dw-idea-detail__meta .dw-chip { font-family: var(--dw-font-body); }
+.dw-idea-detail__head .dw-close { margin-left: auto; }
+.dw-idea-detail__body {
+  flex: 1;
+  min-height: 90px;
+  overflow-y: auto;
+  padding: 22px 2px 20px;
+  scrollbar-color: #bdb3a5 transparent;
+}
+.dw-idea-detail__text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--dw-font-body);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.65;
+  letter-spacing: -0.005em;
+  color: var(--dw-print);
+}
+.dw-idea-detail__editor {
+  display: block;
+  width: 100%;
+  min-height: 190px;
+  resize: vertical;
+}
+.dw-idea-detail__foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 13px;
+  border-top: 1px solid var(--dw-rule);
+}
+.dw-idea-detail__foot--edit { justify-content: flex-end; }
+.dw-idea-detail__foot .dw-spacer { flex: 1; }
+.dw-idea-detail__foot .dw-linkbtn { font-size: 12px; }
+.dw-idea-detail__foot .dw-linkbtn--danger.is-armed { color: var(--dw-red-deep); }
+.dw-root .dw-react--detail {
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 12px;
+  border-radius: 4px;
+}
+.dw-root .dw-react--detail span[aria-hidden] { font-size: 14px; }
+@media (max-width: 700px) {
+  .dw-card--idea { width: calc(100% - 20px); max-height: calc(100% - 20px); padding: 18px 16px 14px; }
+  .dw-idea-detail__text { font-size: 15.5px; }
+}
+
+/* Electron 窗口拖拽：插件顶部空白可按住拖动；所有控件显式 no-drag */
+.dw-head {
+  -webkit-app-region: drag;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.dw-head .dw-btn,
+.dw-head button,
+.dw-head a,
+.dw-head input,
+.dw-head select,
+.dw-head textarea,
+.dw-head [role="button"] {
+  -webkit-app-region: no-drag;
+}
+
+
+/* 详情里的 demo chip 不再继承便签角标定位 */
+.dw-idea-detail__meta .dw-chip,
+.dw-idea-detail__meta .dw-chip--demo {
+  position: static;
+  top: auto;
+  right: auto;
+  z-index: auto;
+  display: inline-flex;
+  align-items: center;
+  border: 0.5px solid rgba(64, 46, 37, 0.14);
+  border-radius: 2px;
+  padding: 1px 4px;
+  font-family: var(--dw-font-body);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.2;
+  color: var(--dw-ink-faint);
+  background: #f4eee8;
+}
+
 `;
 
 
@@ -4196,20 +4359,11 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------ 便签 */
-    function NoteCard({ idea, t, lang, me, open, actions }) {
-      const [editing, setEditing] = useState(false);
-      const [draft, setDraft] = useState(idea.text);
-      const [armed, setArmed] = useState(false);
+    function NoteCard({ idea, t, lang, me, actions }) {
       const [stamp, setStamp] = useState(null);
       const tilt = tiltOf(idea.id);
       const tone = toneOf(idea.id);
       const mine = (kind) => Boolean(me && Array.isArray(idea.reactions?.[kind]?.by) && idea.reactions[kind].by.includes(me.id));
-
-      useEffect(() => {
-        if (!armed) return undefined;
-        const timer = setTimeout(() => setArmed(false), 3200);
-        return () => clearTimeout(timer);
-      }, [armed]);
 
       function press(kind) {
         setStamp(kind);
@@ -4217,13 +4371,8 @@ window.__ModuleLoader__.load({
         void actions.reactIdea(idea, kind);
       }
 
-      function save() {
-        const next = draft.trim();
-        if (!next || next === idea.text) {
-          setEditing(false);
-          return;
-        }
-        actions.updateIdea(idea, { text: next }).then(() => setEditing(false)).catch(() => {});
+      function openDetail() {
+        actions.openIdea(idea.id);
       }
 
       const reactions = [{ kind: 'fire', label: t('fire'), icon: '🔥' }];
@@ -4231,11 +4380,21 @@ window.__ModuleLoader__.load({
       return h(
         'article',
         {
-          className: cx('dw-note', `dw-note--tone-${tone}`, open && 'is-open', idea.pinned && 'is-pinned'),
+          className: cx('dw-note', `dw-note--tone-${tone}`, idea.pinned && 'is-pinned'),
           style: { '--dw-tilt': tilt },
+          role: 'button',
+          tabIndex: 0,
+          'aria-label': `${actions.nameOf(idea.authorId)} · ${t('viewDetail')}`,
           onClick: (event) => {
             if (event.target.closest('button, textarea, input')) return;
-            actions.toggleOpenIdea(idea.id);
+            openDetail();
+          },
+          onKeyDown: (event) => {
+            if (event.target !== event.currentTarget) return;
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              openDetail();
+            }
           },
         },
         h(
@@ -4248,29 +4407,7 @@ window.__ModuleLoader__.load({
           h('span', { className: 'dw-spacer' }),
           h('span', { className: 'dw-note__time' }, relTime(idea.createdAt, lang)),
         ),
-        editing
-          ? h(
-              'div',
-              { className: 'dw-editor' },
-              h('textarea', {
-                className: 'dw-textarea',
-                value: draft,
-                maxLength: 500,
-                'aria-label': t('edit'),
-                onChange: (event) => setDraft(event.target.value),
-              }),
-              h(
-                'div',
-                { className: 'dw-form-foot', style: { marginTop: 0, paddingTop: 0, borderTop: 0 } },
-                h(Strike, { label: t('cancel'), onClick: () => setEditing(false) }),
-                h(Strike, { label: t('save'), primary: true, onClick: save }),
-              ),
-            )
-          : h(
-              'p',
-              { className: cx('dw-note__text', !open && 'is-clamped') },
-              idea.text,
-            ),
+        h('p', { className: 'dw-note__text is-clamped' }, idea.text),
         h(
           'div',
           { className: 'dw-note__foot' },
@@ -4282,7 +4419,10 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 className: cx('dw-react', mine(reaction.kind) && 'is-mine', stamp === reaction.kind && 'is-stamping'),
                 'aria-pressed': mine(reaction.kind),
-                onClick: () => press(reaction.kind),
+                onClick: (event) => {
+                  event.stopPropagation();
+                  press(reaction.kind);
+                },
                 title: reaction.label,
               },
               h('span', { 'aria-hidden': 'true' }, reaction.icon),
@@ -4294,51 +4434,154 @@ window.__ModuleLoader__.load({
             {
               type: 'button',
               className: 'dw-note__expand',
-              title: open ? t('close') : t('open'),
-              'aria-label': open ? t('close') : t('open'),
+              title: t('viewDetail'),
+              'aria-label': t('viewDetail'),
               onClick: (event) => {
                 event.stopPropagation();
-                actions.toggleOpenIdea(idea.id);
+                openDetail();
               },
             },
-            open ? '⌃' : '⌄',
+            '↗',
           ),
         ),
-        open
-          ? h(
-              'div',
-              { className: 'dw-actions' },
-              h(
-                'button',
-                { type: 'button', className: 'dw-linkbtn', onClick: () => actions.togglePin(idea) },
-                idea.pinned ? t('unpin') : t('pin'),
-              ),
-              h(
-                'button',
-                { type: 'button', className: 'dw-linkbtn', onClick: () => { setDraft(idea.text); setEditing(true); } },
-                t('edit'),
-              ),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: cx('dw-linkbtn', 'dw-linkbtn--danger', armed && 'is-armed'),
-                  onClick: () => {
-                    if (armed) void actions.deleteIdea(idea);
-                    else setArmed(true);
-                  },
-                },
-                armed ? t('confirmDelete') : t('delete'),
-              ),
-              h('span', { className: 'dw-spacer', style: { flex: 1 } }),
-              h('span', { className: 'dw-note__time' }, fullTime(idea.createdAt, lang)),
-            )
-          : null,
       );
-
     }
 
-    function IdeasSection({ data, t, lang, me, actions, openIdeaId, onCompose, onDemo }) {
+    /* 便签详情：点击任何一张便签后，在一张更大的棉纸卡上完整阅读 */
+    function IdeaDetailSheet({ idea, t, lang, me, actions, onClose }) {
+      const [editing, setEditing] = useState(false);
+      const [draft, setDraft] = useState(idea.text);
+      const [armed, setArmed] = useState(false);
+      const mine = Boolean(me && Array.isArray(idea.reactions?.fire?.by) && idea.reactions.fire.by.includes(me.id));
+
+      useEffect(() => {
+        setDraft(idea.text);
+        setEditing(false);
+        setArmed(false);
+      }, [idea.id]);
+
+      useEffect(() => {
+        if (!armed) return undefined;
+        const timer = setTimeout(() => setArmed(false), 3200);
+        return () => clearTimeout(timer);
+      }, [armed]);
+
+      function save() {
+        const next = draft.trim();
+        if (!next || next === idea.text) {
+          setEditing(false);
+          return;
+        }
+        actions.updateIdea(idea, { text: next }).then(() => setEditing(false)).catch(() => {});
+      }
+
+      return h(
+        React.Fragment,
+        null,
+        h('div', { className: 'dw-scrim', onClick: onClose, 'aria-hidden': 'true' }),
+        h(
+          'div',
+          {
+            className: 'dw-card dw-card--idea dw-in',
+            role: 'dialog',
+            'aria-modal': 'true',
+            'aria-labelledby': 'dw-idea-detail-title',
+          },
+          h('h2', { className: 'dw-sr-only', id: 'dw-idea-detail-title' }, t('ideaDetailTitle')),
+          h(
+            'header',
+            { className: 'dw-idea-detail__head' },
+            h('span', { className: 'dw-idea-detail__face', 'aria-hidden': 'true' }, actions.emojiOf(idea.authorId)),
+            h(
+              'div',
+              { className: 'dw-idea-detail__who' },
+              h('strong', null, actions.nameOf(idea.authorId)),
+              h(
+                'span',
+                { className: 'dw-idea-detail__meta' },
+                fullTime(idea.createdAt, lang),
+                idea.demo ? h('span', { className: 'dw-chip dw-chip--demo' }, t('demoTag')) : null,
+                idea.pinned ? h('span', { className: 'dw-chip' }, t('pinned')) : null,
+              ),
+            ),
+            h(
+              'button',
+              { type: 'button', className: 'dw-close', onClick: onClose, 'aria-label': t('close') },
+              '×',
+            ),
+          ),
+          h(
+            'div',
+            { className: 'dw-idea-detail__body' },
+            editing
+              ? h('textarea', {
+                  className: 'dw-textarea dw-idea-detail__editor',
+                  value: draft,
+                  maxLength: 500,
+                  autoFocus: true,
+                  'aria-label': t('edit'),
+                  onChange: (event) => setDraft(event.target.value),
+                })
+              : h('p', { className: 'dw-idea-detail__text' }, idea.text),
+          ),
+          editing
+            ? h(
+                'footer',
+                { className: 'dw-idea-detail__foot dw-idea-detail__foot--edit' },
+                h(Strike, { label: t('cancel'), onClick: () => setEditing(false) }),
+                h(Strike, { label: t('save'), primary: true, onClick: save }),
+              )
+            : h(
+                'footer',
+                { className: 'dw-idea-detail__foot' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: cx('dw-react', 'dw-react--detail', mine && 'is-mine'),
+                    'aria-pressed': mine,
+                    onClick: () => actions.reactIdea(idea, 'fire'),
+                    title: t('fire'),
+                  },
+                  h('span', { 'aria-hidden': 'true' }, '🔥'),
+                  h('span', { className: 'dw-react__count' }, String(idea.reactions?.fire?.count ?? 0)),
+                ),
+                h('span', { className: 'dw-spacer' }),
+                h(
+                  'button',
+                  { type: 'button', className: 'dw-linkbtn', onClick: () => actions.togglePin(idea) },
+                  idea.pinned ? t('unpin') : t('pin'),
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'dw-linkbtn',
+                    onClick: () => {
+                      setDraft(idea.text);
+                      setEditing(true);
+                    },
+                  },
+                  t('edit'),
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: cx('dw-linkbtn', 'dw-linkbtn--danger', armed && 'is-armed'),
+                    onClick: () => {
+                      if (armed) void actions.deleteIdea(idea);
+                      else setArmed(true);
+                    },
+                  },
+                  armed ? t('confirmDelete') : t('delete'),
+                ),
+              ),
+        ),
+      );
+    }
+
+    function IdeasSection({ data, t, lang, me, actions, onCompose, onDemo }) {
       function drawOne() {
         const pool = data.ideas;
         if (pool.length === 0) {
@@ -4346,7 +4589,7 @@ window.__ModuleLoader__.load({
           return;
         }
         const pick = pool[Math.floor(Math.random() * pool.length)];
-        actions.toggleOpenIdea(pick.id, true);
+        actions.openIdea(pick.id);
       }
       return h(
         'section',
@@ -4377,7 +4620,6 @@ window.__ModuleLoader__.load({
                   t,
                   lang,
                   me,
-                  open: openIdeaId === idea.id,
                   actions,
                 }),
               ),
@@ -5687,6 +5929,10 @@ window.__ModuleLoader__.load({
         function onKeyDown(event) {
           if (event.defaultPrevented) return;
           if (event.key === 'Escape') {
+            if (openIdeaId) {
+              setOpenIdeaId(null);
+              return;
+            }
             if (morning) {
               setMorning(null);
               return;
@@ -5701,6 +5947,7 @@ window.__ModuleLoader__.load({
             }
             return;
           }
+          if (openIdeaId) return;
           if (identityOpen) return;
           if (isTypingTarget(event.target)) {
             if (composer && (event.metaKey || event.ctrlKey) && event.key === 'Enter') {
@@ -5744,7 +5991,8 @@ window.__ModuleLoader__.load({
           return member ? member.name : t('anonymous');
         },
         toast: showToast,
-        toggleOpenIdea: (id) => setOpenIdeaId((current) => (current === id ? null : id)),
+        openIdea: (id) => setOpenIdeaId(id),
+        closeIdea: () => setOpenIdeaId(null),
         hasEchoed: (opinion) => Boolean(me && me.id && Array.isArray(opinion.reactions && opinion.reactions.echo && opinion.reactions.echo.by) && opinion.reactions.echo.by.includes(me.id)),
         reactIdea,
         updateIdea,
@@ -5765,6 +6013,11 @@ window.__ModuleLoader__.load({
             snapshot.todos.some((item) => item.demo) ||
             snapshot.opinions.some((item) => item.demo)),
       );
+      const detailIdea = openIdeaId && snapshot ? snapshot.ideas.find((item) => item.id === openIdeaId) || null : null;
+
+      useEffect(() => {
+        if (openIdeaId && snapshot && !snapshot.ideas.some((item) => item.id === openIdeaId)) setOpenIdeaId(null);
+      }, [openIdeaId, snapshot]);
 
       return h(
         'div',
@@ -5876,7 +6129,6 @@ window.__ModuleLoader__.load({
                     lang,
                     me,
                     actions,
-                    openIdeaId,
                     onCompose: openComposer,
                     onDemo: seedDemo,
                   }),
@@ -5901,6 +6153,16 @@ window.__ModuleLoader__.load({
                 h('span', null, t('newPin')),
                 h('span', { className: 'dw-fab__kbd', 'aria-hidden': 'true' }, 'N'),
               ),
+              detailIdea
+                ? h(IdeaDetailSheet, {
+                    idea: detailIdea,
+                    t,
+                    lang,
+                    me,
+                    actions,
+                    onClose: () => setOpenIdeaId(null),
+                  })
+                : null,
               composer
                 ? h(ComposerSheet, {
                     t,

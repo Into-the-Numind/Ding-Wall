@@ -38,6 +38,10 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 | --- | --- |
 | ![Composer](screenshots/composer.png) | ![Identity](screenshots/identity.png) |
 
+| Note detail | Team pulse |
+| --- | --- |
+| ![Note detail](screenshots/note-detail.png) | ![Team pulse](screenshots/team-pulse.png) |
+
 | Narrow panel | Team pulse |
 | --- | --- |
 | ![Narrow panel](screenshots/panel-narrow.png) | ![Team pulse](screenshots/team-pulse.png) |
@@ -48,12 +52,13 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 
 ## Features
 
-- **Ideas as index cards** — one click to put a thought on the desk; open it to pin, edit or remove.
+- **Ideas as index cards** — one click to put a thought on the desk; click any note to open a larger detail card for full reading, reactions, pinning, editing or removal.
 - **To-dos as index cards** — every line has its own status icon; tap it to cycle Not started / In progress / Done.
 - **Anonymous mailbox** — opinions are posted without an author; the server does not store who wrote them. Open a letter to delete it (team moderation; still no author stored).
 - **Real-time team pulse** — presence, activity bars and a hand-drawn weekly rhythm.
 - **Morning paper** — a broadsheet view for stand-ups, refreshed daily.
 - **Coral visual system** — felt desk, cotton stationery, letterpress controls, an ink board, and coral spent only on settled states. General Sans (Fontshare) and Geist Mono (OFL) Latin subsets are embedded; no external font requests.
+- **Draggable top bar** — in the desktop app, hold the empty part of the plugin header to move the window; header controls stay clickable.
 - **Team wall by default** — installation connects to the team wall; enter the access code once and it stays on this machine. A local-only wall is still available.
 - **Bilingual UI** — 简体中文 / English, following the Harness locale.
 
