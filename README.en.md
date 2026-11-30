@@ -53,7 +53,7 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 - **Anonymous mailbox** — opinions are posted without an author; the server does not store who wrote them. Open a letter to delete it (team moderation; still no author stored).
 - **Real-time team pulse** — presence, activity bars and a hand-drawn weekly rhythm.
 - **Morning paper** — a broadsheet view for stand-ups, refreshed daily.
-- **Coral visual system** — felt desk, cotton stationery, letterpress controls, an ink board, and coral spent only on settled states.
+- **Coral visual system** — felt desk, cotton stationery, letterpress controls, an ink board, and coral spent only on settled states. General Sans (Fontshare) and Geist Mono (OFL) Latin subsets are embedded; no external font requests.
 - **Team wall by default** — installation connects to the team wall; enter the access code once and it stays on this machine. A local-only wall is still available.
 - **Bilingual UI** — 简体中文 / English, following the Harness locale.
 

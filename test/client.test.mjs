@@ -124,15 +124,17 @@ test('品牌版本号与待办：显示版本、无分类、可点状态图标',
 });
 
 test('样式：Coral 毛毡桌面 / 棉纸文具 / letterpress 设计系统', () => {
-  for (const token of ['#ece6dc', '#fdfbf7', '#24211e', '#b34a34', '#8d7a62']) {
-    assert.ok(SOURCE.includes(token), `缺少 Coral 调色板 ${token}`);
+  for (const token of ['#f0ebe7', '#fdfbf8', '#1d1614', '#ba4a34', '#615955', '#d9d3cf']) {
+    assert.ok(SOURCE.includes(token), `缺少 Coral 细节 token ${token}`);
   }
-  assert.ok(SOURCE.includes('General Sans'), '必须使用 Coral 的 General Sans 字体栈');
-  assert.ok(SOURCE.includes('Geist Mono'), '数字/标签必须使用 Geist Mono 字体栈');
+  assert.ok(SOURCE.includes("font-family: 'General Sans'"), '必须内嵌 General Sans 400/500/600');
+  assert.ok(SOURCE.includes("font-family: 'Geist Mono'"), '必须内嵌 Geist Mono 数字字体');
+  assert.ok(SOURCE.includes('data:font/woff2;base64,'), '字体必须内嵌为 data URI，不能外链');
   assert.ok(SOURCE.includes('--dw-cotton-tex'), '棉纸必须有本地生成纹理');
   assert.ok(SOURCE.includes('--dw-felt-tex'), '桌面必须有本地生成毛毡纹理');
   assert.ok(SOURCE.includes('--dw-edge-stock'), '纸张必须有受光边与压印边');
-  assert.ok(SOURCE.includes('CORAL'), '必须包含 Coral 主题覆盖层');
+  assert.ok(SOURCE.includes('border-radius: 2px'), '卡片/纸张应当是 2px 切边，而不是大圆角');
+  assert.ok(SOURCE.includes('border-radius: 8px'), 'letterpress 控件应当是 8px 圆角');
   assert.ok(SOURCE.includes('.dw-fab'), '必须保留「钉一张」主操作');
   assert.ok(SOURCE.includes('.dw-todo__status'), '待办必须有逐行状态控件');
   for (const name of ['dw-note__text', 'dw-todo__text', 'dw-letter__text']) {
