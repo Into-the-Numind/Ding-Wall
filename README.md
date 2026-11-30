@@ -117,7 +117,17 @@ git pull
 - 如果这次更新只改了客户端，更新完成后面板会自动刷新；
 - 如果包含宿主代码或 bundle 清单变更，会提示**完全退出并重启 DeepSeek Harness** 后生效；
 - 自动更新依赖安装时使用的 **git clone 目录**（本 README 的安装方式）；用 zip 覆盖安装时按钮会提示去 GitHub Releases 手动下载；
-- 更新检查只读取仓库公开的 `package.json` 版本号，不发送任何个人数据。
+- 更新检查只读取仓库公开的 `package.json` 版本号，不发送任何个人数据；
+- 如果本地 `main` 与 `origin/main` 历史分叉（常见于安装过 PR 分支或本地提交过），v0.4.4 会先创建 `ding-wall-backup-<时间>-<提交>` 本地分支，再对齐到 `origin/main`，不会丢掉本地提交；
+- 旧版更新器仍报 `Not possible to fast-forward` 时，先手动修复一次（PowerShell）：
+  ```powershell
+  cd $env:USERPROFILE\dsh-plugins\dsh-ding-wall
+  git status
+  git branch backup/ding-wall-before-update HEAD
+  git fetch origin main
+  git reset --hard FETCH_HEAD
+  ```
+  然后完全重启 Harness。若 `git status` 显示有未提交修改，先 `git stash push -u -m "before-ding-wall-update"` 再重置。
 
 > 还在 v0.2.3 或更早版本的用户没有这个按钮：先手动 `git pull` 并重启 Harness 升级到 v0.2.4，之后就能用面板里的更新按钮。
 

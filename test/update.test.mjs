@@ -135,6 +135,74 @@ test('更新执行：git 安装可以快进到新版本，client-only 变更无�
   }
 });
 
+test('更新执行：本地历史分叉时先建备份分支再对齐 origin/main', async (t) => {
+  try {
+    await execFileAsync('git', ['--version']);
+  } catch {
+    t.skip('本机没有 git');
+    return;
+  }
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'ding-wall-git-diverged-'));
+  const origin = path.join(tmp, 'origin.git');
+  const work = path.join(tmp, 'work');
+  const publisher = path.join(tmp, 'publisher');
+  let feed;
+  try {
+    await execFileAsync('git', ['init', '--bare', origin]);
+    await execFileAsync('git', ['clone', origin, work]);
+    await git(work, ['checkout', '-b', 'main']);
+    await writeFiles(work, {
+      'package.json': JSON.stringify({ name: 'dsh-ding-wall', version: '0.2.3' }, null, 2),
+      'client.js': '// old client\n',
+      'README.md': '# old\n',
+    });
+    await commitAll(work, 'v0.2.3');
+    await git(work, ['push', '-u', 'origin', 'main']);
+
+    // 本地 main 上有一个 origin/main 没有的提交，模拟分叉
+    await writeFiles(work, { 'local-only.txt': 'local work\n' });
+    await commitAll(work, 'local only commit');
+    const localCommit = await git(work, ['rev-parse', 'HEAD']);
+
+    await execFileAsync('git', ['clone', origin, publisher]);
+    await git(publisher, ['checkout', 'main']);
+    await writeFiles(publisher, {
+      'package.json': JSON.stringify({ name: 'dsh-ding-wall', version: '0.2.5' }, null, 2),
+      'client.js': '// new client\n',
+      'README.md': '# new\n',
+    });
+    await commitAll(publisher, 'v0.2.5');
+    await git(publisher, ['push', 'origin', 'main']);
+    const remoteCommit = await git(publisher, ['rev-parse', 'HEAD']);
+
+    feed = await listen((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ version: '0.2.5' }));
+    });
+    const updater = createUpdater({
+      packageRoot: work,
+      fallbackVersion: '0.0.0',
+      feedUrl: `http://127.0.0.1:${feed.address().port}/package.json`,
+      repoUrl: 'https://example.invalid/repo',
+      timeoutMs: 2000,
+    });
+    const result = await updater.update();
+    assert.equal(result.ok, true);
+    assert.equal(result.updated, true);
+    assert.equal(result.diverged, true);
+    assert.match(result.backupBranch, /^ding-wall-backup-/);
+    assert.equal(result.to, '0.2.5');
+    assert.equal(await git(work, ['rev-parse', 'HEAD']), remoteCommit);
+    assert.equal(await git(work, ['rev-parse', result.backupBranch]), localCommit);
+    assert.equal(await git(work, ['status', '--porcelain']), '');
+    await assert.rejects(fs.access(path.join(work, 'local-only.txt')), /ENOENT/);
+    assert.equal(await fs.readFile(path.join(work, 'client.js'), 'utf8'), '// new client\n');
+  } finally {
+    if (feed) await new Promise((resolve) => feed.close(resolve));
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
+});
+
 test('更新检查：feed 不可达时静默返回无更新', async () => {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ding-wall-update-'));
   await fs.writeFile(path.join(dataDir, 'package.json'), JSON.stringify({ version: '0.2.3' }), 'utf8');
