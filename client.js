@@ -4224,6 +4224,15 @@ window.__ModuleLoader__.load({
   background: #f4eee8;
 }
 
+
+/* 头像保留彩色 emoji，不再做灰度 */
+.dw-note__top .dw-face-mini,
+.dw-todo__top .dw-face-mini,
+.dw-idea-detail__face {
+  filter: none;
+  opacity: 1;
+}
+
 `;
 
 
