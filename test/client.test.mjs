@@ -331,3 +331,40 @@ test('预订内容：2000 字可编码，编码长度不超过服务端记录上
   assert.equal(decoded.text, content);
   assert.ok(Array.from(text).length <= 2100, `编码后 ${Array.from(text).length} 字，超过 2100 的便签上限`);
 });
+
+test('待办：可拖动排序、右键隐藏，并提供隐藏列表', () => {
+  assert.ok(SOURCE.includes('TODO_PREFS_KEY'), '排序/隐藏要持久化');
+  assert.ok(SOURCE.includes('function loadTodoPrefs') && SOURCE.includes('function saveTodoPrefs'), '要有读写本地偏好');
+  assert.ok(SOURCE.includes('isTodoFinished'), '只有完成的条目才能隐藏');
+  assert.ok(SOURCE.includes('onDragStart') && SOURCE.includes('onDrop') && SOURCE.includes('onDragOver'), '拖动事件要接上');
+  assert.ok(SOURCE.includes('draggable'), '待办行要可拖动');
+  assert.ok(SOURCE.includes('onContextMenu'), '右键要能唤出菜单');
+  assert.ok(SOURCE.includes("className: 'dw-menu'"), '右键要有菜单');
+  assert.ok(SOURCE.includes("t('hiddenList')"), '要有隐藏列表入口');
+  assert.ok(SOURCE.includes('showHidden'), '隐藏列表要能切换');
+  const dict = applyPlugin().dictionaries['dsh-ding-wall'];
+  for (const key of ['hide', 'unhide', 'hiddenList', 'backToTodos', 'hiddenEmpty', 'dragHint']) {
+    assert.equal(typeof dict.zh[key], 'string', 'zh.' + key);
+    assert.equal(typeof dict.en[key], 'string', 'en.' + key);
+  }
+});
+
+test('删除可撤销：三类内容都有 10 秒撤销入口，并把内容挂回原作者', () => {
+  assert.ok(SOURCE.includes('function offerUndo'), '必须有统一的撤销入口');
+  assert.ok(SOURCE.includes('action ? 10000 : 3200'), '撤销窗口必须拉长到 10 秒');
+  for (const name of ['restoreIdea', 'restoreTodo', 'restoreOpinion']) {
+    assert.ok(SOURCE.includes(`async function ${name}`), `缺少 ${name}`);
+  }
+  assert.ok(SOURCE.includes('offerUndo(() => restoreIdea(idea))'), '便签删除要能撤销');
+  assert.ok(SOURCE.includes('offerUndo(() => restoreTodo(todo))'), '待办删除要能撤销');
+  assert.ok(SOURCE.includes('restoreOpinion(opinion)'), '匿名信删除要能撤销');
+  assert.match(SOURCE, /memberId: authorId \|\| undefined/, '恢复时沿用原作者');
+  assert.match(SOURCE, /authorIdFor\(idea\.authorId\)/, '便签恢复要沿用作者');
+  assert.match(SOURCE, /authorIdFor\(todo\.authorId\)/, '待办恢复要沿用作者');
+  const dict = applyPlugin().dictionaries['dsh-ding-wall'];
+  for (const key of ['deletedToast', 'restoredToast', 'undo']) {
+    assert.equal(typeof dict.zh[key], 'string', 'zh.' + key);
+    assert.equal(typeof dict.en[key], 'string', 'en.' + key);
+  }
+});
+

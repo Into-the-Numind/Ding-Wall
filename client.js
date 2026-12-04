@@ -43,6 +43,12 @@ window.__ModuleLoader__.load({
       drawIdea: '抽一张灵感',
       addIdea: '钉一张',
       addTodo: '加一张',
+      hide: '隐藏',
+      unhide: '取消隐藏',
+      hiddenList: '隐藏列表',
+      backToTodos: '返回待办',
+      hiddenEmpty: '隐藏列表还是空的',
+      dragHint: '拖动调整顺序',
       drawLetter: '拆一封',
       writeLetter: '投一封信',
       fire: '有戏',
@@ -167,6 +173,8 @@ window.__ModuleLoader__.load({
       todoAdded: '待办加上墙了',
       letterSent: '信投进信箱了',
       letterDeleted: '匿名信已销毁',
+      deletedToast: '已删除',
+      restoredToast: '已恢复，回到墙上了',
       updateAvailable: '发现新版本',
       updateNow: '更新',
       updating: '更新中…',
@@ -233,6 +241,12 @@ window.__ModuleLoader__.load({
       drawIdea: 'Draw one',
       addIdea: 'Pin one',
       addTodo: 'Add card',
+      hide: 'Hide',
+      unhide: 'Unhide',
+      hiddenList: 'Hidden',
+      backToTodos: 'Back to to-dos',
+      hiddenEmpty: 'Nothing hidden yet',
+      dragHint: 'Drag to reorder',
       drawLetter: 'Draw a letter',
       writeLetter: 'Write a letter',
       fire: 'Love it',
@@ -357,6 +371,8 @@ window.__ModuleLoader__.load({
       todoAdded: 'To-do added',
       letterSent: 'Letter delivered',
       letterDeleted: 'Letter deleted',
+      deletedToast: 'Deleted',
+      restoredToast: 'Restored to the wall',
       updateAvailable: 'New version',
       updateNow: 'Update',
       updating: 'Updating…',
@@ -4704,6 +4720,40 @@ window.__ModuleLoader__.load({
 @container (min-width: 760px) {
   .dw-stack--echo { grid-area: echo; align-self: start; }
 }
+/* 待办：拖动排序 + 右键隐藏（Coral 纸面弹层） */
+.dw-todo { position: relative; }
+.dw-todo.is-draggable { cursor: grab; }
+.dw-todo.is-dragging { opacity: 0.45; }
+.dw-todo.is-drop-target { box-shadow: inset 0 2px 0 var(--dw-red); }
+.dw-todo__grip { margin-left: auto; color: var(--dw-ink-faint); font-size: 12px; letter-spacing: -1px; cursor: grab; user-select: none; }
+.dw-menu {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% - 6px);
+  right: 4px;
+  display: flex;
+  flex-direction: column;
+  min-width: 104px;
+  padding: 5px;
+  background: var(--dw-paper-warm);
+  border: 1px solid rgba(64, 46, 37, 0.22);
+  border-radius: 10px;
+  box-shadow: 0 18px 34px -20px rgba(64, 46, 37, 0.55);
+}
+.dw-menu__item {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dw-ink);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.dw-menu__item:hover { background: rgba(64, 46, 37, 0.07); }
+.dw-todos__foot { display: flex; justify-content: flex-end; margin-top: 10px; }
+.dw-todos__empty { margin-top: 6px; font-size: 11px; color: var(--dw-ink-faint); }
+
 
 `;
 
@@ -5118,15 +5168,145 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------ 待办 */
+    /* ------------------------------------------------------------ 待办 */
+    const TODO_PREFS_KEY = 'ding-wall.todos.prefs.v1';
+    const TODO_STATUSES = ['todo', 'doing', 'done'];
+
+    /** 排序与隐藏只存本机：墙的接口没有这些字段，也没法让服务端存。 */
+    function loadTodoPrefs() {
+      try {
+        const raw = window.localStorage.getItem(TODO_PREFS_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        const order = parsed && parsed.order && typeof parsed.order === 'object' ? parsed.order : {};
+        const hidden = parsed && Array.isArray(parsed.hidden) ? parsed.hidden.filter((id) => typeof id === 'string') : [];
+        return { order, hidden };
+      } catch {
+        return { order: {}, hidden: [] };
+      }
+    }
+
+    function saveTodoPrefs(prefs) {
+      try {
+        window.localStorage.setItem(TODO_PREFS_KEY, JSON.stringify(prefs));
+      } catch {
+        /* 隐私模式或配额满：只在本次会话里生效 */
+      }
+    }
+
+    function todoLineStatuses(todo) {
+      const text = String(todo.text || '');
+      const source = Array.isArray(todo.lineStatuses) ? todo.lineStatuses : [];
+      const fallback = TODO_STATUSES.includes(todo.status) ? todo.status : 'todo';
+      return text.split('\n').map((line, index) => (TODO_STATUSES.includes(source[index]) ? source[index] : fallback));
+    }
+
+    /** 整张卡都做完了：状态是已完成，或者每一行都被划掉。 */
+    function isTodoFinished(todo) {
+      if (todo.status === 'done') return true;
+      const statuses = todoLineStatuses(todo);
+      const rows = String(todo.text || '')
+        .split('\n')
+        .map((line, index) => ({ blank: line.trim() === '', status: statuses[index] }))
+        .filter((row) => !row.blank);
+      return rows.length > 0 && rows.every((row) => row.status === 'done');
+    }
+
     function TodosSection({ data, t, lang, me, actions, onCompose }) {
       const [editingId, setEditingId] = useState(null);
       const [draft, setDraft] = useState('');
       const [armed, setArmed] = useState(null);
+      const [prefs, setPrefs] = useState(loadTodoPrefs);
+      const [showHidden, setShowHidden] = useState(false);
+      const [menuId, setMenuId] = useState(null);
+      const [dragId, setDragId] = useState(null);
+      const [dropId, setDropId] = useState(null);
       const statuses = {
         todo: { label: t('statusTodo'), glyph: '○', next: 'doing' },
         doing: { label: t('statusDoing'), glyph: '◐', next: 'done' },
         done: { label: t('statusDone'), glyph: '✓', next: 'todo' },
       };
+
+      const meId = me ? me.id : '';
+      const hiddenSet = new Set(prefs.hidden);
+      const orderIds = (prefs.order && prefs.order[meId]) || [];
+
+      // 右键菜单：点别处或滚动就收起来。
+      useEffect(() => {
+        if (!menuId) return undefined;
+        const close = () => setMenuId(null);
+        document.addEventListener('click', close);
+        document.addEventListener('scroll', close, true);
+        return () => {
+          document.removeEventListener('click', close);
+          document.removeEventListener('scroll', close, true);
+        };
+      }, [menuId]);
+
+      function persist(next) {
+        setPrefs(next);
+        saveTodoPrefs(next);
+      }
+
+      function hideTodo(id) {
+        if (hiddenSet.has(id)) return;
+        persist({ ...prefs, hidden: prefs.hidden.concat(id) });
+        setMenuId(null);
+      }
+
+      function unhideTodo(id) {
+        persist({ ...prefs, hidden: prefs.hidden.filter((item) => item !== id) });
+      }
+
+      const visibleTodos = data.todos.filter((todo) => !hiddenSet.has(todo.id));
+      const hiddenTodos = data.todos.filter((todo) => hiddenSet.has(todo.id));
+      const orderedTodos = visibleTodos.slice().sort((a, b) => {
+        const indexA = orderIds.indexOf(a.id);
+        const indexB = orderIds.indexOf(b.id);
+        if (indexA !== -1 && indexB !== -1) return indexA - indexB;
+        if (indexA !== -1) return -1;
+        if (indexB !== -1) return 1;
+        return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+      });
+      const listed = showHidden ? hiddenTodos : orderedTodos;
+
+      function canDrag(todo) {
+        return Boolean(meId && todo.authorId === meId) && !showHidden;
+      }
+
+      function beginDrag(event, todo) {
+        if (!canDrag(todo)) return;
+        setDragId(todo.id);
+        try {
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain', todo.id);
+        } catch {
+          /* 个别浏览器限制：忽略 */
+        }
+      }
+
+      function overDrag(event, todo) {
+        if (!dragId || dragId === todo.id || showHidden) return;
+        event.preventDefault();
+        if (dropId !== todo.id) setDropId(todo.id);
+      }
+
+      function dropOn(event, todo) {
+        event.preventDefault();
+        const source = dragId;
+        setDragId(null);
+        setDropId(null);
+        if (!source || source === todo.id || showHidden) return;
+        const next = orderedTodos.map((item) => item.id).filter((id) => id !== source);
+        const index = next.indexOf(todo.id);
+        if (index < 0) return;
+        next.splice(index, 0, source);
+        persist({ ...prefs, order: { ...prefs.order, [meId]: next } });
+      }
+
+      function endDrag() {
+        setDragId(null);
+        setDropId(null);
+      }
 
       function startEdit(todo) {
         setDraft(todo.text);
@@ -5143,11 +5323,31 @@ window.__ModuleLoader__.load({
 
       function renderCard(todo) {
         const editing = editingId === todo.id;
+        const finished = isTodoFinished(todo);
+        const isHidden = hiddenSet.has(todo.id);
+        const draggable = canDrag(todo);
         return h(
           'article',
           {
             key: todo.id,
-            className: cx('dw-todo', todo.status === 'done' && 'is-done'),
+            className: cx(
+              'dw-todo',
+              todo.status === 'done' && 'is-done',
+              draggable && 'is-draggable',
+              dragId === todo.id && 'is-dragging',
+              dropId === todo.id && 'is-drop-target',
+            ),
+            draggable,
+            onDragStart: (event) => beginDrag(event, todo),
+            onDragEnd: endDrag,
+            onDragOver: (event) => overDrag(event, todo),
+            onDragLeave: () => setDropId((current) => (current === todo.id ? null : current)),
+            onDrop: (event) => dropOn(event, todo),
+            onContextMenu: (event) => {
+              if (!finished) return;
+              event.preventDefault();
+              setMenuId((current) => (current === todo.id ? null : todo.id));
+            },
           },
           h(
             'div',
@@ -5185,9 +5385,9 @@ window.__ModuleLoader__.load({
                 'div',
                 { className: 'dw-todo__text' },
                 (() => {
-                  const lines = String(todo.text).split('\n');
                   const source = Array.isArray(todo.lineStatuses) ? todo.lineStatuses : [];
                   const fallback = statuses[todo.status] ? todo.status : 'todo';
+                  const lines = String(todo.text || '').split('\n');
                   const lineStatuses = lines.map((line, index) => (statuses[source[index]] ? source[index] : fallback));
                   return lines.map((line, index) => {
                     if (line.trim() === '') {
@@ -5234,7 +5434,29 @@ window.__ModuleLoader__.load({
                 }
               },
             }),
+            finished
+              ? h(Strike, {
+                  label: isHidden ? t('unhide') : t('hide'),
+                  onClick: () => {
+                    if (isHidden) unhideTodo(todo.id);
+                    else hideTodo(todo.id);
+                  },
+                })
+              : null,
+            draggable ? h('span', { className: 'dw-todo__grip', 'aria-hidden': 'true', title: t('dragHint') }, '⋮⋮') : null,
           ),
+          menuId === todo.id
+            ? h(
+                'div',
+                { className: 'dw-menu', onClick: (event) => event.stopPropagation() },
+                h('button', { type: 'button', className: 'dw-menu__item', onClick: () => hideTodo(todo.id) }, t('hide')),
+                h(
+                  'button',
+                  { type: 'button', className: 'dw-menu__item', onClick: () => { setMenuId(null); startEdit(todo); } },
+                  t('edit'),
+                ),
+              )
+            : null,
         );
       }
 
@@ -5243,15 +5465,42 @@ window.__ModuleLoader__.load({
         { className: 'dw-section dw-section--todos dw-in' },
         h(SectionHead, {
           title: t('todos'),
-          tools: [h('button', { key: 'add', type: 'button', className: 'dw-btn dw-btn--small', onClick: () => onCompose('todo') }, `＋ ${t('addTodo')}`)],
+          tools: [
+            h(
+              'button',
+              { key: 'add', type: 'button', className: 'dw-btn dw-btn--small', onClick: () => onCompose('todo') },
+              `＋ ${t('addTodo')}`,
+            ),
+          ],
         }),
         data.todos.length === 0
           ? h(EmptyBox, {
               title: t('emptyTodosTitle'),
-              desc: t('emptyTodosDesc'),
               actions: [h(Strike, { key: 'add', label: t('addTodo'), primary: true, onClick: () => onCompose('todo') })],
             })
-          : h('div', { className: 'dw-cards' }, data.todos.map(renderCard)),
+          : h(
+              React.Fragment,
+              null,
+              h('div', { className: 'dw-cards' }, listed.map(renderCard)),
+              listed.length === 0
+                ? h('p', { className: 'dw-todos__empty' }, showHidden ? t('hiddenEmpty') : t('emptyTodosDesc'))
+                : null,
+              hiddenTodos.length > 0 || showHidden
+                ? h(
+                    'div',
+                    { className: 'dw-todos__foot' },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'dw-linkbtn',
+                        onClick: () => setShowHidden((value) => !value),
+                      },
+                      showHidden ? t('backToTodos') : `${t('hiddenList')} (${hiddenTodos.length})`,
+                    ),
+                  )
+                : null,
+            ),
       );
     }
 
@@ -6417,7 +6666,7 @@ window.__ModuleLoader__.load({
       const showToast = useCallback((message, action) => {
         clearTimeout(toastTimer.current);
         setToastState({ message, action: action || null });
-        toastTimer.current = setTimeout(() => setToastState(null), action ? 7000 : 3200);
+        toastTimer.current = setTimeout(() => setToastState(null), action ? 10000 : 3200);
       }, []);
 
       useEffect(
@@ -6773,11 +7022,55 @@ window.__ModuleLoader__.load({
         }
       }
 
+      /**
+       * 撤销删除：用原文重建一条。
+       * 墙的接口允许用 x-member-id 指定作者，所以尽量把内容挂回原主人；
+       * 原主人已经不在墙上时退回当前用户，保证还能恢复。
+       */
+      function authorIdFor(memberId) {
+        const member = memberId ? memberById(memberId) : null;
+        if (member) return member.id;
+        return meRef.current ? meRef.current.id : null;
+      }
+
+      async function restoreIdea(idea) {
+        const authorId = authorIdFor(idea.authorId);
+        const created = await request('/ideas', { method: 'POST', body: { text: idea.text }, memberId: authorId || undefined });
+        if (idea.pinned && created && created.idea) {
+          await request(`/ideas/${created.idea.id}`, { method: 'PATCH', body: { pinned: true } });
+        }
+        await refresh();
+      }
+
+      async function restoreTodo(todo) {
+        const authorId = authorIdFor(todo.authorId);
+        await request('/todos', { method: 'POST', body: { text: todo.text, status: todo.status }, memberId: authorId || undefined });
+        await refresh();
+      }
+
+      async function restoreOpinion(opinion) {
+        await request('/opinions', { method: 'POST', body: { text: opinion.text, mood: opinion.mood || 'casual' } });
+        await refresh();
+      }
+
+      /** 删除后 10 秒内可撤销；撤销完把 toast 换成「已恢复」。 */
+      function offerUndo(restore) {
+        showToast(t('deletedToast'), {
+          label: t('undo'),
+          onClick: () => {
+            restore()
+              .then(() => showToast(t('restoredToast')))
+              .catch((error) => showToast(String(error && error.message ? error.message : error)));
+          },
+        });
+      }
+
       async function deleteIdea(idea) {
         try {
           await request(`/ideas/${idea.id}`, { method: 'DELETE' });
           setOpenIdeaId((current) => (current === idea.id ? null : current));
           await refresh();
+          offerUndo(() => restoreIdea(idea));
         } catch (error) {
           showToast(String(error && error.message ? error.message : error));
         }
@@ -6842,6 +7135,7 @@ window.__ModuleLoader__.load({
         try {
           await request(`/todos/${todo.id}`, { method: 'DELETE' });
           await refresh();
+          offerUndo(() => restoreTodo(todo));
         } catch (error) {
           showToast(String(error && error.message ? error.message : error));
         }
@@ -6864,7 +7158,14 @@ window.__ModuleLoader__.load({
         try {
           await request(`/opinions/${opinion.id}`, { method: 'DELETE', memberId: member.id });
           await refresh();
-          showToast(t('letterDeleted'));
+          showToast(t('letterDeleted'), {
+            label: t('undo'),
+            onClick: () => {
+              restoreOpinion(opinion)
+                .then(() => showToast(t('restoredToast')))
+                .catch((error) => showToast(String(error && error.message ? error.message : error)));
+            },
+          });
         } catch (error) {
           showToast(String(error && error.message ? error.message : error));
         }
