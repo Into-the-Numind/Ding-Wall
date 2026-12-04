@@ -152,6 +152,16 @@ test('交互：便签详情弹窗 / 桌面顶栏拖拽区', () => {
   assert.ok(SOURCE.includes('-webkit-app-region: no-drag'), '顶栏内控件必须禁用拖动区域');
 });
 
+test('输入：三类内容上限统一 2000，并在合成器/编辑器显示计数', () => {
+  assert.match(SOURCE, /const max = 2000;/, '合成器上限必须是 2000');
+  const textareas = SOURCE.match(/maxLength: 2000/g) || [];
+  assert.ok(textareas.length >= 2, '便签编辑和待办编辑都必须允许 2000 字');
+  assert.ok(SOURCE.includes('maxLength: max'), '合成器输入框必须跟随 2000 字上限');
+  assert.ok(SOURCE.includes("textLength(composer.text)"), '合成器必须显示当前字数');
+  assert.ok(SOURCE.includes("textLength(draft)"), '编辑器必须显示当前字数');
+  assert.ok(SOURCE.includes('.dw-counter'), '字数计数必须有样式');
+});
+
 test('产物纯净：无 import、无 Node/平台包、无外链请求', () => {
   assert.ok(!/^\s*import\s/m.test(SOURCE), '浏览器 bundle 不能有 import 语句');
   assert.ok(!/require\(['"](?!react['"])/.test(SOURCE), '不能 require 平台包之外的模块');

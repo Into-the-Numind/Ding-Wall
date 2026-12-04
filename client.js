@@ -342,6 +342,9 @@ window.__ModuleLoader__.load({
     function cx(...values) {
       return values.filter(Boolean).join(' ');
     }
+    function textLength(value) {
+      return Array.from(String(value || '')).length;
+    }
     function loadSavedMember() {
       try {
         const raw = window.localStorage.getItem(MEMBER_KEY);
@@ -4233,6 +4236,23 @@ window.__ModuleLoader__.load({
   opacity: 1;
 }
 
+
+/* 2000 字限制的计数 */
+.dw-counter {
+  display: block;
+  margin-top: 6px;
+  text-align: right;
+  font-family: var(--dw-font-mono);
+  font-size: 9.5px;
+  line-height: 1.2;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--dw-ink-faint);
+  user-select: none;
+}
+.dw-counter.is-near-limit { color: var(--dw-red-deep); }
+.dw-idea-detail__editor-wrap .dw-counter { margin-top: 5px; }
+
 `;
 
 
@@ -4523,14 +4543,23 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'dw-idea-detail__body' },
             editing
-              ? h('textarea', {
-                  className: 'dw-textarea dw-idea-detail__editor',
-                  value: draft,
-                  maxLength: 500,
-                  autoFocus: true,
-                  'aria-label': t('edit'),
-                  onChange: (event) => setDraft(event.target.value),
-                })
+              ? h(
+                  'div',
+                  { className: 'dw-idea-detail__editor-wrap' },
+                  h('textarea', {
+                    className: 'dw-textarea dw-idea-detail__editor',
+                    value: draft,
+                    maxLength: 2000,
+                    autoFocus: true,
+                    'aria-label': t('edit'),
+                    onChange: (event) => setDraft(event.target.value),
+                  }),
+                  h(
+                    'div',
+                    { className: cx('dw-counter', textLength(draft) >= 1800 && 'is-near-limit') },
+                    `${textLength(draft)} / 2000`,
+                  ),
+                )
               : h('p', { className: 'dw-idea-detail__text' }, idea.text),
           ),
           editing
@@ -4684,10 +4713,15 @@ window.__ModuleLoader__.load({
                 h('textarea', {
                   className: 'dw-textarea',
                   value: draft,
-                  maxLength: 240,
+                  maxLength: 2000,
                   'aria-label': t('edit'),
                   onChange: (event) => setDraft(event.target.value),
                 }),
+                h(
+                  'div',
+                  { className: cx('dw-counter', textLength(draft) >= 1800 && 'is-near-limit') },
+                  `${textLength(draft)} / 2000`,
+                ),
                 h(
                   'div',
                   { className: 'dw-form-foot', style: { marginTop: 0, paddingTop: 0, borderTop: 0 } },
@@ -4992,7 +5026,7 @@ window.__ModuleLoader__.load({
         todo: t('composerTodoPlaceholder'),
         opinion: t('composerOpinionPlaceholder'),
       };
-      const max = type === 'todo' ? 240 : 500;
+      const max = 2000;
       const moods = [
         { value: 'casual', label: t('moodCasual') },
         { value: 'suggest', label: t('moodSuggest') },
@@ -5055,6 +5089,11 @@ window.__ModuleLoader__.load({
               'aria-label': titles[type],
               onChange: (event) => onChange({ text: event.target.value }),
             }),
+            h(
+              'div',
+              { className: cx('dw-counter', textLength(composer.text) >= max * 0.9 && 'is-near-limit') },
+              `${textLength(composer.text)} / ${max}`,
+            ),
           ),
           type === 'opinion'
             ? h(

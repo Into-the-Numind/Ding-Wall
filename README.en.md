@@ -59,6 +59,7 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 - **Morning paper** — a broadsheet view for stand-ups, refreshed daily.
 - **Coral visual system** — felt desk, cotton stationery, letterpress controls, an ink board, and coral spent only on settled states. General Sans (Fontshare) and Geist Mono (OFL) Latin subsets are embedded; no external font requests.
 - **Draggable top bar** — in the desktop app, hold the empty part of the plugin header to move the window; header controls stay clickable.
+- **2,000-character limit** — ideas, to-dos and anonymous notes all allow 2,000 characters, with a live counter in the composer and both editors.
 - **Team wall by default** — installation connects to the team wall; enter the access code once and it stays on this machine. A local-only wall is still available.
 - **Bilingual UI** — 简体中文 / English, following the Harness locale.
 
