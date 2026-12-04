@@ -42,6 +42,10 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 | --- | --- |
 | ![Note detail](screenshots/note-detail.png) | ![Team pulse](screenshots/team-pulse.png) |
 
+| Booking calendar | Booking form |
+| --- | --- |
+| ![Booking calendar](screenshots/booking-calendar.png) | ![Booking form](screenshots/booking-form.png) |
+
 | Narrow panel | Team pulse |
 | --- | --- |
 | ![Narrow panel](screenshots/panel-narrow.png) | ![Team pulse](screenshots/team-pulse.png) |
@@ -52,12 +56,14 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 
 ## Features
 
+- **Booking calendar** — a Monday-first month grid under the mailbox, with conflict warnings, 30-minute time dropdowns and 2,000-character bookings.
 - **Ideas as index cards** — one click to put a thought on the desk; click any note to open a larger detail card for full reading, reactions, pinning, editing or removal.
 - **To-dos as index cards** — every line has its own status icon; tap it to cycle Not started / In progress / Done.
 - **Anonymous mailbox** — opinions are posted without an author; the server does not store who wrote them. Open a letter to delete it (team moderation; still no author stored).
 - **Real-time team pulse** — presence, activity bars and a hand-drawn weekly rhythm.
 - **Morning paper** — a broadsheet view for stand-ups, refreshed daily.
 - **Coral visual system** — felt desk, cotton stationery, letterpress controls, an ink board, and coral spent only on settled states. General Sans (Fontshare) and Geist Mono (OFL) Latin subsets are embedded; no external font requests.
+- **Bookings share the wall data** — they are stored as `⟦DW-BOOK/1⟧`-tagged records and filtered out of the ideas board; the shared wall service needs no changes. The web version does not show the calendar yet, but filters the tagged records so they never appear as raw notes.
 - **Draggable top bar** — in the desktop app, hold the empty part of the plugin header to move the window; header controls stay clickable.
 - **2,000-character limit** — ideas, to-dos and anonymous notes all allow 2,000 characters, with a live counter in the composer and both editors.
 - **Team wall by default** — installation connects to the team wall; enter the access code once and it stays on this machine. A local-only wall is still available.

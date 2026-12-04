@@ -179,6 +179,39 @@ window.__ModuleLoader__.load({
       loading: '正在打开这面墙…',
       retry: '重试',
       anonSeal: '没有署名',
+      calendar: '预订日历',
+      calendarHint: '谁在哪天哪段时间占了，扫一眼就知道，别撞车。',
+      calendarToday: '今天',
+      calendarPrev: '上个月',
+      calendarNext: '下个月',
+      calendarBook: '预订',
+      calendarBookDay: '预订这一天',
+      calendarEditTitle: '改这张预订',
+      calendarEmptyDay: '这一天还没有预订',
+      calendarDayHint: '点一天看当天安排',
+      calendarMonthCount: '本月 {n} 个预订',
+      calendarDate: '哪一天',
+      calendarStart: '开始',
+      calendarEnd: '结束',
+      calendarContent: '安排内容',
+      calendarContentPlaceholder: '例如：和客户对需求、用会议室 A 做评审',
+      calendarContentRequired: '写一下这段时间安排什么。',
+      calendarDateInvalid: '日期不对，重选一天。',
+      calendarTimeInvalid: '结束时间要晚于开始时间。',
+      calendarConflict: '冲突',
+      calendarConflictWith: '与 {who} 的 {range} 重叠',
+      calendarConflictWarn: '注意：这段时间和 {who} 的 {range} 重叠，仍然可以订。',
+      calendarSaved: '预订已上墙',
+      calendarSaving: '正在订…',
+      calendarUpdated: '预订已更新',
+      calendarRemoved: '预订已撤掉',
+      calendarMine: '我订的',
+      calendarRemove: '撤掉',
+      calendarNeedIdentity: '先认领一张名片，才能预订。',
+      calendarUnknownAuthor: '一位同事',
+      calendarDayKicker: '预订 · 这一天',
+      calendarFormKicker: '预订 · 填一张',
+      calendarWeekdays: '一,二,三,四,五,六,日',
     };
     const EN = {
       sidebarLabel: 'Ding Wall',
@@ -336,6 +369,39 @@ window.__ModuleLoader__.load({
       loading: 'Opening the wall…',
       retry: 'Retry',
       anonSeal: 'No signature',
+      calendar: 'Booking calendar',
+      calendarHint: 'See who holds which slot before you plan your own.',
+      calendarToday: 'Today',
+      calendarPrev: 'Previous month',
+      calendarNext: 'Next month',
+      calendarBook: 'Book',
+      calendarBookDay: 'Book this day',
+      calendarEditTitle: 'Edit booking',
+      calendarEmptyDay: 'Nothing booked this day',
+      calendarDayHint: 'Click a day to see its slots',
+      calendarMonthCount: '{n} booked this month',
+      calendarDate: 'Date',
+      calendarStart: 'From',
+      calendarEnd: 'To',
+      calendarContent: 'What is it',
+      calendarContentPlaceholder: 'e.g. client call, room A review',
+      calendarContentRequired: 'Say what happens in this slot.',
+      calendarDateInvalid: 'Pick a valid date.',
+      calendarTimeInvalid: 'End time must be after start time.',
+      calendarConflict: 'Overlap',
+      calendarConflictWith: 'Overlaps {who} · {range}',
+      calendarConflictWarn: 'Heads up: this overlaps {who} · {range}. You can still book it.',
+      calendarSaved: 'Booking pinned',
+      calendarSaving: 'Booking…',
+      calendarUpdated: 'Booking updated',
+      calendarRemoved: 'Booking removed',
+      calendarMine: 'mine',
+      calendarRemove: 'Remove',
+      calendarNeedIdentity: 'Claim a card before booking.',
+      calendarUnknownAuthor: 'A teammate',
+      calendarDayKicker: 'BOOKINGS · DAY',
+      calendarFormKicker: 'BOOKINGS · NEW',
+      calendarWeekdays: 'Mon,Tue,Wed,Thu,Fri,Sat,Sun',
     };
 
     /* ------------------------------------------------------------ 工具 */
@@ -407,6 +473,163 @@ window.__ModuleLoader__.load({
     function clamp(value, min, max) {
       return Math.min(max, Math.max(min, value));
     }
+
+    /* @dw-bookings:start */
+    /**
+     * 预订复用共享墙上已有的「便签」记录来存：团队墙服务端只认 ideas/todos/opinions，
+     * 加一个新接口就得重新部署服务端；用一条带标记的便签存预订，三位队友立刻能共享，
+     * 也不用改仓库外的那台墙服务。记录长这样：
+     *
+     *   ⟦DW-BOOK/1⟧2026-11-24|09:00|10:00|和客户对需求
+     *
+     * 渲染前把这批便签从「灵感便签」里摘出来，只放进日历，所以墙上看到的还是干净的。
+     * 想换成正规的 /bookings 接口时，只要替换本段里的 encode/decode 两个函数。
+     */
+    const BOOK_TAG = '⟦DW-BOOK/1⟧';
+    const BOOK_CONTENT_MAX = 2000;
+    const BOOK_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+    const BOOK_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+    /** 单元格里只放时间段，内容留在点开后的详情里。 */
+    const BOOK_CHIPS_PER_DAY = 2;
+
+    function pad2(value) {
+      return String(value).padStart(2, '0');
+    }
+
+    function keyOfDate(date) {
+      const value = date instanceof Date ? date : new Date(date);
+      if (!Number.isFinite(value.getTime())) return '';
+      return `${value.getFullYear()}-${pad2(value.getMonth() + 1)}-${pad2(value.getDate())}`;
+    }
+
+    function isDateKey(value) {
+      if (typeof value !== 'string' || !BOOK_DATE_RE.test(value)) return false;
+      const date = new Date(`${value}T00:00:00`);
+      return Number.isFinite(date.getTime()) && keyOfDate(date) === value;
+    }
+
+    function minutesOf(value) {
+      const match = BOOK_TIME_RE.exec(typeof value === 'string' ? value : '');
+      if (!match) return -1;
+      return Number(match[1]) * 60 + Number(match[2]);
+    }
+
+    function rangeLabel(booking) {
+      return `${booking.start}–${booking.end}`;
+    }
+
+    function encodeBooking(booking) {
+      const text = String(booking && booking.text ? booking.text : '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, BOOK_CONTENT_MAX);
+      return `${BOOK_TAG}${booking.date}|${booking.start}|${booking.end}|${text}`;
+    }
+
+    function decodeBooking(idea) {
+      if (!idea || typeof idea.text !== 'string' || idea.text.slice(0, BOOK_TAG.length) !== BOOK_TAG) return null;
+      const parts = idea.text.slice(BOOK_TAG.length).split('|');
+      if (parts.length < 4) return null;
+      const date = parts[0];
+      const start = parts[1];
+      const end = parts[2];
+      const text = parts.slice(3).join('|').trim();
+      if (!isDateKey(date) || minutesOf(start) < 0 || minutesOf(end) < 0 || text === '') return null;
+      if (minutesOf(end) <= minutesOf(start)) return null;
+      return {
+        id: idea.id,
+        authorId: typeof idea.authorId === 'string' ? idea.authorId : '',
+        date,
+        start,
+        end,
+        text,
+        createdAt: idea.createdAt || '',
+        updatedAt: idea.updatedAt || idea.createdAt || '',
+        demo: idea.demo === true,
+      };
+    }
+
+    /** 拆成「墙上真正的便签」和「日历预订」两部分。 */
+    function splitBookings(ideas) {
+      const list = Array.isArray(ideas) ? ideas : [];
+      const wallIdeas = [];
+      const bookings = [];
+      for (const idea of list) {
+        const booking = decodeBooking(idea);
+        if (booking) bookings.push(booking);
+        else wallIdeas.push(idea);
+      }
+      bookings.sort((a, b) => (a.date === b.date ? minutesOf(a.start) - minutesOf(b.start) : a.date < b.date ? -1 : 1));
+      return { ideas: wallIdeas, bookings };
+    }
+
+    function overlapsWith(a, b) {
+      if (!a || !b || !a.id || a.id === b.id) return false;
+      if (a.date !== b.date) return false;
+      return minutesOf(a.start) < minutesOf(b.end) && minutesOf(b.start) < minutesOf(a.end);
+    }
+
+    /** 与某条预订时间重叠的其它预订。 */
+    function conflictsOf(booking, bookings) {
+      return (Array.isArray(bookings) ? bookings : []).filter((other) => overlapsWith(booking, other));
+    }
+
+    /** 同一天里有没有互相重叠的预订。 */
+    function hasConflict(bookings) {
+      const list = Array.isArray(bookings) ? bookings : [];
+      for (let i = 0; i < list.length; i += 1) {
+        for (let j = i + 1; j < list.length; j += 1) {
+          if (overlapsWith({ ...list[i], id: list[i].id || `a${i}` }, { ...list[j], id: list[j].id || `b${j}` })) return true;
+        }
+      }
+      return false;
+    }
+
+    function bookingsOn(bookings, dateKey) {
+      return (Array.isArray(bookings) ? bookings : []).filter((booking) => booking.date === dateKey);
+    }
+
+    /** 一个月的 6×7 格子，周一在左、周日在右。 */
+    function monthGrid(year, month) {
+      const first = new Date(year, month, 1);
+      const offset = (first.getDay() + 6) % 7;
+      const cells = [];
+      for (let index = 0; index < 42; index += 1) {
+        const date = new Date(year, month, 1 - offset + index);
+        cells.push({
+          key: keyOfDate(date),
+          day: date.getDate(),
+          inMonth: date.getMonth() === month,
+          weekend: date.getDay() === 0 || date.getDay() === 6,
+        });
+      }
+      return cells;
+    }
+
+    /**
+     * 时间下拉的档位：30 分钟一档，整天可选。
+     * 开始只能到 23:00、结束从 00:30 起，这样「结束晚于开始」永远有解。
+     */
+    const BOOK_STEP_MINUTES = 30;
+    const BOOK_DAY_MINUTES = 24 * 60;
+
+    function timeOptions(from, to, step) {
+      const options = [];
+      for (let minutes = from; minutes <= to; minutes += step) {
+        options.push(`${pad2(Math.floor(minutes / 60))}:${pad2(minutes % 60)}`);
+      }
+      return options;
+    }
+
+    const BOOK_START_TIMES = timeOptions(0, BOOK_DAY_MINUTES - 60, BOOK_STEP_MINUTES);
+    const BOOK_END_TIMES = timeOptions(BOOK_STEP_MINUTES, BOOK_DAY_MINUTES - 30, BOOK_STEP_MINUTES);
+
+    /** 下拉要能显示历史值（比如以前手填的 09:15），所以把当前值补进选项里。 */
+    function timeChoices(options, value) {
+      if (typeof value !== 'string' || minutesOf(value) < 0 || options.includes(value)) return options;
+      return [...options, value].sort((a, b) => minutesOf(a) - minutesOf(b));
+    }
+    /* @dw-bookings:end */
 
     /* -------------------------------------------------------------- API */
     async function request(path, { method = 'GET', body, memberId } = {}) {
@@ -4253,6 +4476,235 @@ window.__ModuleLoader__.load({
 .dw-counter.is-near-limit { color: var(--dw-red-deep); }
 .dw-idea-detail__editor-wrap .dw-counter { margin-top: 5px; }
 
+
+/* ============================================================
+   预订日历：Younger 的逻辑，Coral 的纸面
+   ============================================================ */
+.dw-section--calendar { background-color: #fbf7f1; }
+.dw-cal { padding: 0; color: var(--dw-print); }
+.dw-cal__top {
+  display: flex;
+  align-items: center;
+  gap: 6px 9px;
+  flex-wrap: wrap;
+  padding: 1px 1px 9px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--dw-rule);
+}
+.dw-cal__month {
+  font-family: var(--dw-font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--dw-print);
+}
+.dw-cal__count {
+  font-family: var(--dw-font-mono);
+  font-size: 8.5px;
+  color: var(--dw-ink-faint);
+}
+.dw-cal__nav { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.dw-root .dw-cal__navbtn {
+  min-width: 25px;
+  height: 25px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 4px;
+  background-color: #f6f1eb;
+  background-image: var(--dw-cotton-tex);
+  color: var(--dw-ink-faint);
+  font-family: var(--dw-font-body);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 251, 0.9), 0 0 0 0.5px rgba(64, 46, 37, 0.18);
+  cursor: pointer;
+}
+.dw-root .dw-cal__navbtn:hover { background-color: #fffdfa; color: var(--dw-print); }
+.dw-cal__week, .dw-cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.dw-cal__week { padding: 0 1px 5px; }
+.dw-cal__week span {
+  text-align: center;
+  font-family: var(--dw-font-body);
+  font-size: 8.5px;
+  font-weight: 500;
+  color: var(--dw-ink-faint);
+}
+.dw-cal__week span.is-weekend { color: var(--dw-ink-faint); opacity: 0.8; }
+.dw-root .dw-cal__cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 55px;
+  padding: 4px;
+  border: 0.5px solid rgba(64, 46, 37, 0.16);
+  border-radius: 2px;
+  background-color: var(--dw-cotton);
+  color: var(--dw-print);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 251, 0.8);
+  transition: background-color 0.16s var(--dw-ease), border-color 0.16s var(--dw-ease);
+}
+.dw-root .dw-cal__cell:hover { border-color: rgba(64, 46, 37, 0.35); background-color: #fffdfa; }
+.dw-cal__cell.is-out { opacity: 0.42; }
+.dw-cal__cell.is-today { border-color: var(--dw-ink); box-shadow: inset 0 0 0 0.5px var(--dw-ink); }
+.dw-cal__cell.is-active { box-shadow: inset 0 0 0 1.5px var(--dw-ink); }
+.dw-cal__cell.has-conflict { border-color: var(--dw-amber); background: rgba(141, 122, 98, 0.10); }
+.dw-cal__day {
+  font-family: var(--dw-font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--dw-ink-faint);
+}
+.dw-cal__cell.is-today .dw-cal__day { color: var(--dw-ink); font-weight: 600; }
+.dw-cal__flag {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 11px;
+  padding: 0 3px;
+  border: 0.5px solid rgba(64, 46, 37, 0.12);
+  border-radius: 2px;
+  background: rgba(141, 122, 98, 0.18);
+  color: var(--dw-ink-faint);
+  font-family: var(--dw-font-body);
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 13px;
+  text-align: center;
+}
+.dw-cal__chips { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dw-cal__chip {
+  display: block;
+  padding: 0 2px;
+  border-left: 2px solid var(--dw-ink);
+  border-radius: 1px;
+  background: #f3ede5;
+  color: var(--dw-ink-soft);
+  font-family: var(--dw-font-mono);
+  font-size: 7px;
+  line-height: 1.5;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dw-cal__chip.is-conflict { border-left-color: var(--dw-amber); background: rgba(141, 122, 98, 0.16); color: var(--dw-ink-soft); }
+.dw-cal__more { font-family: var(--dw-font-mono); font-size: 7.5px; color: var(--dw-ink-faint); }
+.dw-cal__foot { margin-top: 8px; font-size: 9px; color: var(--dw-ink-faint); }
+
+/* 当天 / 表单弹层：Coral 棉纸 */
+.dw-booking-form .dw-field__label {
+  display: block;
+  margin-bottom: 5px;
+  font-family: var(--dw-font-body);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--dw-ink-faint);
+}
+.dw-booking-form .dw-field { margin-bottom: 13px; }
+.dw-booking-form .dw-time-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dw-booking-form .dw-input { min-height: 42px; font-size: 13px; }
+.dw-booking-form .dw-textarea { min-height: 104px; font-size: 13px; line-height: 1.5; }
+.dw-booking-form .dw-warn {
+  margin: 2px 0 13px;
+  padding: 8px 10px;
+  border: 0.5px solid rgba(141, 122, 98, 0.32);
+  border-radius: 2px;
+  background: rgba(141, 122, 98, 0.08);
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--dw-ink-soft);
+}
+.dw-booklist {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 14px;
+  max-height: min(54vh, 430px);
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+.dw-bookrow {
+  padding: 10px 11px;
+  border: 0.5px solid rgba(64, 46, 37, 0.18);
+  border-left: 2px solid var(--dw-ink);
+  border-radius: 2px;
+  background-color: var(--dw-cotton);
+  background-image: var(--dw-cotton-tex);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 251, 0.8), 4px 3px 7px -5px rgba(64, 46, 37, 0.22);
+}
+.dw-bookrow.is-conflict { border-left-color: var(--dw-amber); background-color: #fbf5ec; }
+.dw-bookrow__head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dw-bookrow__time {
+  font-family: var(--dw-font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--dw-print);
+}
+.dw-bookrow__who { font-size: 10px; color: var(--dw-ink-faint); }
+.dw-bookrow__mine {
+  padding: 1px 5px;
+  border: 0.5px solid rgba(64, 46, 37, 0.22);
+  border-radius: 2px;
+  font-family: var(--dw-font-body);
+  font-size: 9px;
+  color: var(--dw-ink-faint);
+}
+.dw-bookrow__badge {
+  padding: 1px 5px;
+  border: 0.5px solid rgba(141, 122, 98, 0.32);
+  border-radius: 2px;
+  background: rgba(141, 122, 98, 0.10);
+  font-size: 9px;
+  color: var(--dw-ink-soft);
+}
+.dw-bookrow__text {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--dw-print);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dw-bookrow__foot { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+@media (max-width: 700px) {
+  .dw-cal__cell { min-height: 50px; padding: 3px; }
+  .dw-booking-form .dw-time-row { grid-template-columns: 1fr 1fr; gap: 7px; }
+}
+
+
+/* 右栏：信箱与日历叠成一个 stack，日历弹层固定在视口 */
+.dw-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+.dw-section--calendar .dw-scrim {
+  position: fixed;
+  z-index: 19;
+}
+.dw-section--calendar .dw-card--sheet {
+  position: fixed;
+  z-index: 20;
+}
+@container (min-width: 760px) {
+  .dw-stack--echo { grid-area: echo; align-self: start; }
+}
+
 `;
 
 
@@ -4906,6 +5358,454 @@ window.__ModuleLoader__.load({
                   );
                 }),
               ),
+        ),
+      );
+    }
+
+    function weekdayLabels(t) {
+      const raw = t('calendarWeekdays');
+      const list = typeof raw === 'string' ? raw.split(',') : [];
+      return list.length === 7 ? list : ['一', '二', '三', '四', '五', '六', '日'];
+    }
+
+    function monthLabelOf(year, month, lang) {
+      if (lang === 'zh') return `${year} 年 ${month + 1} 月`;
+      return new Date(year, month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    }
+
+    function dayLabelOf(dateKey, lang) {
+      const date = new Date(`${dateKey}T00:00:00`);
+      if (!Number.isFinite(date.getTime())) return dateKey;
+      return date.toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US', { month: 'long', day: 'numeric', weekday: 'long' });
+    }
+
+    function fillTemplate(template, values) {
+      let text = String(template);
+      for (const key of Object.keys(values)) text = text.split(`{${key}}`).join(String(values[key]));
+      return text;
+    }
+
+    function authorNameOf(actions, t, memberId) {
+      const member = actions.memberOf ? actions.memberOf(memberId) : null;
+      return member ? member.name : t('calendarUnknownAuthor');
+    }
+
+    function authorFaceOf(actions, memberId) {
+      const member = actions.memberOf ? actions.memberOf(memberId) : null;
+      return member ? member.emoji || '◌' : '◌';
+    }
+
+    function CalendarSection({ data, t, lang, me, actions }) {
+      const now = new Date();
+      const todayKey = keyOfDate(now);
+      const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
+      const [sheet, setSheet] = useState(null);
+      const bookings = data.bookings || [];
+      const cells = useMemo(() => monthGrid(cursor.year, cursor.month), [cursor.year, cursor.month]);
+      const byDate = useMemo(() => {
+        const map = {};
+        for (const booking of bookings) {
+          if (!map[booking.date]) map[booking.date] = [];
+          map[booking.date].push(booking);
+        }
+        return map;
+      }, [bookings]);
+      const monthPrefix = `${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}`;
+      const monthCount = bookings.filter((booking) => booking.date.slice(0, 7) === monthPrefix).length;
+
+      // 弹层自己处理 Esc：面板层的键盘监听不认识这个弹层。
+      useEffect(() => {
+        if (!sheet) return undefined;
+        function onKeyDown(event) {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          setSheet(null);
+        }
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+      }, [sheet]);
+
+      function shiftMonth(delta) {
+        setCursor((current) => {
+          const next = new Date(current.year, current.month + delta, 1);
+          return { year: next.getFullYear(), month: next.getMonth() };
+        });
+      }
+
+      function goToday() {
+        const today = new Date();
+        setCursor({ year: today.getFullYear(), month: today.getMonth() });
+        setSheet({ mode: 'day', dateKey: keyOfDate(today) });
+      }
+
+      function openDay(dateKey) {
+        setSheet({ mode: 'day', dateKey });
+      }
+
+      function openForm(dateKey, target) {
+        setSheet({ mode: 'form', dateKey, booking: target || null });
+      }
+
+      const weekdays = weekdayLabels(t);
+      const activeDate = sheet ? sheet.dateKey : '';
+      return h(
+        'section',
+        { className: 'dw-section dw-section--calendar dw-in' },
+        h(SectionHead, {
+          title: t('calendar'),
+          tools: [
+            h('button', { key: 'today', type: 'button', className: 'dw-btn dw-btn--small dw-btn--quiet', onClick: goToday }, t('calendarToday')),
+            h('button', { key: 'book', type: 'button', className: 'dw-btn dw-btn--small', onClick: () => openForm(todayKey, null) }, `＋ ${t('calendarBook')}`),
+          ],
+        }),
+        h(
+          'div',
+          { className: 'dw-cal' },
+          h(
+            'div',
+            { className: 'dw-cal__top' },
+            h('span', { className: 'dw-cal__month' }, monthLabelOf(cursor.year, cursor.month, lang)),
+            h('span', { className: 'dw-cal__count' }, fillTemplate(t('calendarMonthCount'), { n: monthCount })),
+            h(
+              'div',
+              { className: 'dw-cal__nav' },
+              h('button', { type: 'button', className: 'dw-cal__navbtn', onClick: () => shiftMonth(-1), 'aria-label': t('calendarPrev'), title: t('calendarPrev') }, '‹'),
+              h('button', { type: 'button', className: 'dw-cal__navbtn', onClick: () => shiftMonth(1), 'aria-label': t('calendarNext'), title: t('calendarNext') }, '›'),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'dw-cal__week', 'aria-hidden': 'true' },
+            weekdays.map((label, index) => h('span', { key: `${label}-${index}`, className: cx(index >= 5 && 'is-weekend') }, label)),
+          ),
+          h(
+            'div',
+            { className: 'dw-cal__grid', role: 'grid', 'aria-label': t('calendar') },
+            cells.map((cell) => {
+              const dayBookings = byDate[cell.key] || [];
+              const conflict = hasConflict(dayBookings);
+              const shown = dayBookings.slice(0, BOOK_CHIPS_PER_DAY);
+              const hidden = dayBookings.length - shown.length;
+              const label = dayBookings.length > 0 ? `${dayLabelOf(cell.key, lang)} · ${dayBookings.length}` : dayLabelOf(cell.key, lang);
+              return h(
+                'button',
+                {
+                  key: cell.key,
+                  type: 'button',
+                  role: 'gridcell',
+                  'aria-label': label,
+                  className: cx(
+                    'dw-cal__cell',
+                    !cell.inMonth && 'is-out',
+                    cell.key === todayKey && 'is-today',
+                    cell.key === activeDate && 'is-active',
+                    conflict && 'has-conflict',
+                  ),
+                  onClick: () => openDay(cell.key),
+                },
+                h('span', { className: 'dw-cal__day' }, String(cell.day)),
+                conflict ? h('span', { className: 'dw-cal__flag', 'aria-hidden': 'true' }, '!') : null,
+                shown.length > 0
+                  ? h(
+                      'span',
+                      { className: 'dw-cal__chips' },
+                      shown.map((booking) =>
+                        h(
+                          'span',
+                          {
+                            key: booking.id,
+                            className: cx('dw-cal__chip', conflictsOf(booking, dayBookings).length > 0 && 'is-conflict'),
+                            title: `${rangeLabel(booking)} · ${authorNameOf(actions, t, booking.authorId)}`,
+                          },
+                          booking.start.replace(/^0/, ''),
+                        ),
+                      ),
+                      hidden > 0 ? h('span', { className: 'dw-cal__more' }, `+${hidden}`) : null,
+                    )
+                  : null,
+              );
+            }),
+          ),
+        ),
+        sheet
+          ? h(BookingSheet, {
+              key: `${sheet.mode}:${sheet.dateKey}:${sheet.booking ? sheet.booking.id : 'new'}`,
+              t,
+              lang,
+              me,
+              actions,
+              mode: sheet.mode,
+              dateKey: sheet.dateKey,
+              booking: sheet.booking || null,
+              bookings,
+              onClose: () => setSheet(null),
+              onEdit: (booking) => openForm(booking.date, booking),
+              onNew: (dateKey) => openForm(dateKey, null),
+            })
+          : null,
+      );
+    }
+
+    function BookingSheet({ t, lang, me, actions, mode, dateKey, booking, bookings, onClose, onEdit, onNew }) {
+      const [form, setForm] = useState({
+        date: booking ? booking.date : dateKey,
+        start: booking ? booking.start : '09:00',
+        end: booking ? booking.end : '10:00',
+        text: booking ? booking.text : '',
+      });
+      const [busy, setBusy] = useState(false);
+      const [error, setError] = useState('');
+      const [armedId, setArmedId] = useState('');
+      const dayBookings = bookingsOn(bookings, dateKey);
+
+      function patch(next) {
+        setForm((current) => ({ ...current, ...next }));
+        setError('');
+      }
+
+      async function submit() {
+        if (busy) return;
+        if (!isDateKey(form.date)) {
+          setError(t('calendarDateInvalid'));
+          return;
+        }
+        if (minutesOf(form.end) <= minutesOf(form.start)) {
+          setError(t('calendarTimeInvalid'));
+          return;
+        }
+        const text = String(form.text || '').trim();
+        if (text === '') {
+          setError(t('calendarContentRequired'));
+          return;
+        }
+        if (!me) {
+          setError(t('calendarNeedIdentity'));
+          return;
+        }
+        setBusy(true);
+        setError('');
+        try {
+          await actions.saveBooking({ date: form.date, start: form.start, end: form.end, text }, booking || null);
+          actions.toast(booking ? t('calendarUpdated') : t('calendarSaved'));
+          onClose();
+        } catch (err) {
+          setError(String(err && err.message ? err.message : err));
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function remove(target) {
+        if (armedId !== target.id) {
+          setArmedId(target.id);
+          return;
+        }
+        setBusy(true);
+        setError('');
+        try {
+          await actions.deleteBooking(target);
+          setArmedId('');
+          actions.toast(t('calendarRemoved'));
+        } catch (err) {
+          setError(String(err && err.message ? err.message : err));
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      if (mode === 'day') {
+        return h(
+          React.Fragment,
+          null,
+          h('div', { className: 'dw-scrim', onClick: onClose, 'aria-hidden': 'true' }),
+          h(
+            'div',
+            { className: 'dw-card dw-card--sheet dw-in', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dw-book-day-title' },
+            h(
+              'div',
+              { className: 'dw-card__head' },
+              h('h2', { className: 'dw-card__title', id: 'dw-book-day-title' }, dayLabelOf(dateKey, lang)),
+              h('button', { type: 'button', className: 'dw-close', onClick: onClose, 'aria-label': t('close') }, '×'),
+            ),
+            dayBookings.length === 0
+              ? h(EmptyBox, {
+                  title: t('calendarEmptyDay'),
+                  actions: [h(Strike, { key: 'book', label: t('calendarBookDay'), primary: true, onClick: () => onNew(dateKey) })],
+                })
+              : h(
+                  'div',
+                  { className: 'dw-booklist' },
+                  dayBookings.map((item) => {
+                    const conflicts = conflictsOf(item, dayBookings);
+                    const mine = Boolean(me && me.id === item.authorId);
+                    return h(
+                      'article',
+                      { key: item.id, className: cx('dw-bookrow', conflicts.length > 0 && 'is-conflict') },
+                      h(
+                        'div',
+                        { className: 'dw-bookrow__head' },
+                        h('span', { className: 'dw-bookrow__time' }, rangeLabel(item)),
+                        h(
+                          'span',
+                          { className: 'dw-bookrow__who' },
+                          `${authorFaceOf(actions, item.authorId)} ${authorNameOf(actions, t, item.authorId)}`,
+                        ),
+                        mine ? h('span', { className: 'dw-bookrow__mine' }, t('calendarMine')) : null,
+                        h('span', { style: { flex: 1 } }),
+                        conflicts.length > 0
+                          ? h(
+                              'span',
+                              {
+                                className: 'dw-bookrow__badge',
+                                title: fillTemplate(t('calendarConflictWith'), {
+                                  who: authorNameOf(actions, t, conflicts[0].authorId),
+                                  range: rangeLabel(conflicts[0]),
+                                }),
+                              },
+                              `${t('calendarConflict')} · ${rangeLabel(conflicts[0])}`,
+                            )
+                          : null,
+                      ),
+                      h('p', { className: 'dw-bookrow__text' }, item.text),
+                      mine
+                        ? h(
+                            'div',
+                            { className: 'dw-bookrow__foot' },
+                            h('button', { type: 'button', className: 'dw-linkbtn', onClick: () => onEdit(item) }, t('edit')),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: cx('dw-linkbtn', 'dw-linkbtn--danger', armedId === item.id && 'is-armed'),
+                                onClick: () => remove(item),
+                                disabled: busy,
+                              },
+                              armedId === item.id ? t('confirmDelete') : t('calendarRemove'),
+                            ),
+                          )
+                        : null,
+                    );
+                  }),
+                ),
+            error ? h('p', { className: 'dw-error', style: { marginTop: 8 } }, error) : null,
+            h(
+              'div',
+              { className: 'dw-form-foot' },
+              h('button', { type: 'button', className: 'dw-btn dw-btn--primary', onClick: () => onNew(dateKey) }, `＋ ${t('calendarBookDay')}`),
+            ),
+          ),
+        );
+      }
+
+      // 填写模式：一边填一边算这次会不会撞上别人。
+      const ready = isDateKey(form.date) && minutesOf(form.end) > minutesOf(form.start);
+      const clash = ready ? conflictsOf({ id: booking ? booking.id : '__new__', date: form.date, start: form.start, end: form.end }, bookings)[0] || null : null;
+      const warning = clash
+        ? fillTemplate(t('calendarConflictWarn'), { who: authorNameOf(actions, t, clash.authorId), range: rangeLabel(clash) })
+        : '';
+      return h(
+        React.Fragment,
+        null,
+        h('div', { className: 'dw-scrim', onClick: onClose, 'aria-hidden': 'true' }),
+        h(
+          'div',
+          { className: 'dw-card dw-card--sheet dw-booking-form dw-in', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dw-book-form-title' },
+          h(
+            'div',
+            { className: 'dw-card__head' },
+            h(
+              'div',
+              null,
+              h('h2', { className: 'dw-card__title', id: 'dw-book-form-title' }, booking ? t('calendarEditTitle') : t('calendarBook')),
+            ),
+            h('button', { type: 'button', className: 'dw-close', onClick: onClose, 'aria-label': t('close') }, '×'),
+          ),
+          h(
+            'div',
+            { className: 'dw-field' },
+            h('label', { className: 'dw-field__label', htmlFor: 'dw-book-date' }, t('calendarDate')),
+            h('input', {
+              id: 'dw-book-date',
+              className: 'dw-input',
+              type: 'date',
+              value: form.date,
+              onChange: (event) => patch({ date: event.target.value }),
+            }),
+          ),
+          h(
+            'div',
+            { className: 'dw-time-row' },
+            h(
+              'div',
+              { className: 'dw-field' },
+              h('label', { className: 'dw-field__label', htmlFor: 'dw-book-start' }, t('calendarStart')),
+              h(
+                'select',
+                {
+                  id: 'dw-book-start',
+                  className: 'dw-input dw-select',
+                  value: form.start,
+                  onChange: (event) => {
+                    const start = event.target.value;
+                    const next = { start };
+                    // 开始时间挪到结束之后时，把结束顺手往后推一小时。
+                    if (minutesOf(form.end) <= minutesOf(start)) {
+                      const bumped = Math.min(minutesOf(start) + 60, BOOK_DAY_MINUTES - 30);
+                      next.end = `${pad2(Math.floor(bumped / 60))}:${pad2(bumped % 60)}`;
+                    }
+                    patch(next);
+                  },
+                },
+                timeChoices(BOOK_START_TIMES, form.start).map((value) => h('option', { key: value, value }, value)),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'dw-field' },
+              h('label', { className: 'dw-field__label', htmlFor: 'dw-book-end' }, t('calendarEnd')),
+              h(
+                'select',
+                {
+                  id: 'dw-book-end',
+                  className: 'dw-input dw-select',
+                  value: form.end,
+                  onChange: (event) => patch({ end: event.target.value }),
+                },
+                timeChoices(BOOK_END_TIMES, form.end).map((value) => h('option', { key: value, value }, value)),
+              ),
+            ),
+          ),
+          warning ? h('p', { className: 'dw-warn' }, warning) : null,
+          h(
+            'div',
+            { className: 'dw-field' },
+            h('label', { className: 'dw-field__label', htmlFor: 'dw-book-text' }, t('calendarContent')),
+            h('textarea', {
+              id: 'dw-book-text',
+              className: 'dw-textarea',
+              value: form.text,
+              maxLength: 2000,
+              placeholder: t('calendarContentPlaceholder'),
+              onChange: (event) => patch({ text: event.target.value }),
+              onKeyDown: (event) => {
+                if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                  event.preventDefault();
+                  void submit();
+                }
+              },
+            }),
+            h(
+              'div',
+              { className: cx('dw-counter', textLength(form.text) >= 1800 && 'is-near-limit') },
+              `${textLength(form.text)} / 2000`,
+            ),
+          ),
+          error ? h('p', { className: 'dw-error', style: { marginTop: 8 } }, error) : null,
+          h(
+            'div',
+            { className: 'dw-form-foot' },
+            h('button', { type: 'button', className: 'dw-btn dw-btn--primary', onClick: submit, disabled: busy }, busy ? t('calendarSaving') : t('submit')),
+          ),
         ),
       );
     }
@@ -5755,7 +6655,7 @@ window.__ModuleLoader__.load({
       }
 
       function openMorning() {
-        const hasContent = Boolean(snapshot && (snapshot.ideas.length > 0 || snapshot.todos.length > 0 || snapshot.opinions.length > 0));
+        const hasContent = Boolean(view && (view.ideas.length > 0 || view.todos.length > 0 || view.opinions.length > 0));
         if (!hasContent) {
           showToast(t('morningRequires'));
           return;
@@ -5881,6 +6781,23 @@ window.__ModuleLoader__.load({
         } catch (error) {
           showToast(String(error && error.message ? error.message : error));
         }
+      }
+
+      async function saveBooking(input, existing) {
+        const member = meRef.current;
+        if (!member) throw new Error(t('calendarNeedIdentity'));
+        const text = encodeBooking(input);
+        if (existing) {
+          await request(`/ideas/${existing.id}`, { method: 'PATCH', body: { text } });
+        } else {
+          await request('/ideas', { method: 'POST', body: { text }, memberId: member.id });
+        }
+        await refresh();
+      }
+
+      async function deleteBooking(booking) {
+        await request(`/ideas/${booking.id}`, { method: 'DELETE' });
+        await refresh();
       }
 
       async function moveTodo(todo, status) {
@@ -6038,6 +6955,9 @@ window.__ModuleLoader__.load({
           const member = memberById(memberId);
           return member ? member.name : t('anonymous');
         },
+        memberOf: (memberId) => memberById(memberId),
+        saveBooking,
+        deleteBooking,
         toast: showToast,
         openIdea: (id) => setOpenIdeaId(id),
         closeIdea: () => setOpenIdeaId(null),
@@ -6055,17 +6975,19 @@ window.__ModuleLoader__.load({
         clearDemo,
       };
 
+      // 把预订从「便签」数据里摘出来：墙上只留真正的便签，日历拿 bookings。
+      const view = useMemo(() => (snapshot ? { ...snapshot, ...splitBookings(snapshot.ideas) } : null), [snapshot]);
       const hasDemo = Boolean(
-        snapshot &&
-          (snapshot.ideas.some((item) => item.demo) ||
-            snapshot.todos.some((item) => item.demo) ||
-            snapshot.opinions.some((item) => item.demo)),
+        view &&
+          (view.ideas.some((item) => item.demo) ||
+            view.todos.some((item) => item.demo) ||
+            view.opinions.some((item) => item.demo)),
       );
-      const detailIdea = openIdeaId && snapshot ? snapshot.ideas.find((item) => item.id === openIdeaId) || null : null;
+      const detailIdea = openIdeaId && view ? view.ideas.find((item) => item.id === openIdeaId) || null : null;
 
       useEffect(() => {
-        if (openIdeaId && snapshot && !snapshot.ideas.some((item) => item.id === openIdeaId)) setOpenIdeaId(null);
-      }, [openIdeaId, snapshot]);
+        if (openIdeaId && view && !view.ideas.some((item) => item.id === openIdeaId)) setOpenIdeaId(null);
+      }, [openIdeaId, view]);
 
       return h(
         'div',
@@ -6172,7 +7094,7 @@ window.__ModuleLoader__.load({
                   'div',
                   { className: 'dw-grid' },
                   h(IdeasSection, {
-                    data: snapshot,
+                    data: view,
                     t,
                     lang,
                     me,
@@ -6180,12 +7102,17 @@ window.__ModuleLoader__.load({
                     onCompose: openComposer,
                     onDemo: seedDemo,
                   }),
-                  h(TodosSection, { data: snapshot, t, lang, me, actions, onCompose: openComposer }),
+                  h(TodosSection, { data: view, t, lang, me, actions, onCompose: openComposer }),
                   h(
                     'div',
                     { className: 'dw-rail' },
-                    h(EchoSection, { data: snapshot, t, lang, actions, onCompose: openComposer }),
-                    h(PulseSection, { data: snapshot, t, lang, me, online }),
+                    h(
+                      'div',
+                      { className: 'dw-stack dw-stack--echo' },
+                      h(EchoSection, { data: view, t, lang, actions, onCompose: openComposer }),
+                      h(CalendarSection, { data: view, t, lang, me, actions }),
+                    ),
+                    h(PulseSection, { data: view, t, lang, me, online }),
                   ),
                 ),
               ),
@@ -6244,7 +7171,7 @@ window.__ModuleLoader__.load({
                 ? h(MorningView, {
                     t,
                     lang,
-                    data: snapshot,
+                    data: view,
                     me,
                     online,
                     page: morning.page,
