@@ -5485,21 +5485,19 @@ window.__ModuleLoader__.load({
               listed.length === 0
                 ? h('p', { className: 'dw-todos__empty' }, showHidden ? t('hiddenEmpty') : t('emptyTodosDesc'))
                 : null,
-              hiddenTodos.length > 0 || showHidden
-                ? h(
-                    'div',
-                    { className: 'dw-todos__foot' },
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'dw-linkbtn',
-                        onClick: () => setShowHidden((value) => !value),
-                      },
-                      showHidden ? t('backToTodos') : `${t('hiddenList')} (${hiddenTodos.length})`,
-                    ),
-                  )
-                : null,
+              h(
+                'div',
+                { className: 'dw-todos__foot' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'dw-linkbtn',
+                    onClick: () => setShowHidden((value) => !value),
+                  },
+                  showHidden ? t('backToTodos') : `${t('hiddenList')} (${hiddenTodos.length})`,
+                ),
+              ),
             ),
       );
     }
