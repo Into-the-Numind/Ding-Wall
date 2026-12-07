@@ -49,6 +49,7 @@ window.__ModuleLoader__.load({
       hiddenHint: '看被隐藏的条目',
       unhide: '取消隐藏',
       hiddenList: '隐藏列表',
+      showHiddenList: '显示隐藏',
       backToTodos: '返回待办',
       hiddenEmpty: '隐藏列表还是空的',
       allHidden: '都收起来了，点上面的「隐藏列表」可以翻看',
@@ -251,6 +252,7 @@ window.__ModuleLoader__.load({
       hiddenHint: 'Show hidden lines',
       unhide: 'Unhide',
       hiddenList: 'Hidden',
+      showHiddenList: 'Show hidden',
       backToTodos: 'Back to to-dos',
       hiddenEmpty: 'Nothing hidden yet',
       allHidden: 'Everything is tucked away — open Hidden above',
@@ -4799,6 +4801,11 @@ window.__ModuleLoader__.load({
 .dw-hidden-row__who { font-size: 10.5px; color: var(--dw-ink-faint); white-space: nowrap; }
 .dw-hidden-row__text { flex: 1; min-width: 0; font-size: 12.5px; color: var(--dw-ink-soft); text-decoration: line-through; text-decoration-color: rgba(185, 184, 255, 0.5); overflow: hidden; text-overflow: ellipsis; }
 
+/* 待办卡内行拖动 */
+.dw-todo__line[draggable='true'] { cursor: grab; }
+.dw-todo__line.is-dragging { opacity: 0.45; }
+.dw-todo__line.is-drop-target { box-shadow: inset 0 2px 0 var(--dw-red); }
+
 `;
 
 
@@ -5211,7 +5218,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    /* ------------------------------------------------------------ 待办 */
+        /* ------------------------------------------------------------ 待办 */
     const TODO_PREFS_KEY = 'ding-wall.todos.prefs.v1';
     const TODO_STATUSES = ['todo', 'doing', 'done'];
 
@@ -5255,8 +5262,8 @@ window.__ModuleLoader__.load({
       const [prefs, setPrefs] = useState(loadTodoPrefs);
       const [showHidden, setShowHidden] = useState(false);
       const [menu, setMenu] = useState(null);
-      const [dragId, setDragId] = useState(null);
-      const [dropId, setDropId] = useState(null);
+      const [drag, setDrag] = useState(null);
+      const [dropKey, setDropKey] = useState('');
       const statuses = {
         todo: { label: t('statusTodo'), glyph: '○', next: 'doing' },
         doing: { label: t('statusDoing'), glyph: '◐', next: 'done' },
@@ -5332,13 +5339,16 @@ window.__ModuleLoader__.load({
           });
       }
 
-      function canDrag(todo) {
+      /* ---------------- 拖动：卡片（只拖自己的）与卡内行 ---------------- */
+
+      function canDragCard(todo) {
         return Boolean(meId && todo.authorId === meId) && !showHidden;
       }
 
-      function beginDrag(event, todo) {
-        if (!canDrag(todo)) return;
-        setDragId(todo.id);
+      function beginCardDrag(event, todo) {
+        if (!canDragCard(todo)) return;
+        event.stopPropagation();
+        setDrag({ kind: 'card', id: todo.id });
         try {
           event.dataTransfer.effectAllowed = 'move';
           event.dataTransfer.setData('text/plain', todo.id);
@@ -5347,28 +5357,74 @@ window.__ModuleLoader__.load({
         }
       }
 
-      function overDrag(event, todo) {
-        if (!dragId || dragId === todo.id || showHidden) return;
+      function overCard(event, todo) {
+        if (!drag || drag.kind !== 'card' || drag.id === todo.id || showHidden) return;
         event.preventDefault();
-        if (dropId !== todo.id) setDropId(todo.id);
+        if (dropKey !== todo.id) setDropKey(todo.id);
       }
 
-      function dropOn(event, todo) {
+      function dropOnCard(event, todo) {
         event.preventDefault();
-        const source = dragId;
-        setDragId(null);
-        setDropId(null);
-        if (!source || source === todo.id || showHidden) return;
-        const next = orderedTodos.map((item) => item.id).filter((id) => id !== source);
+        const source = drag;
+        setDrag(null);
+        setDropKey('');
+        if (!source || source.kind !== 'card' || source.id === todo.id) return;
+        const next = orderedTodos.map((item) => item.id).filter((id) => id !== source.id);
         const index = next.indexOf(todo.id);
         if (index < 0) return;
-        next.splice(index, 0, source);
+        next.splice(index, 0, source.id);
         persist({ ...prefs, order: { ...prefs.order, [meId]: next } });
       }
 
+      function canMoveLines(todo) {
+        return Boolean(meId && todo.authorId === meId) && !showHidden && editingId !== todo.id;
+      }
+
+      function beginLineDrag(event, todo, index) {
+        if (!canMoveLines(todo)) return;
+        event.stopPropagation();
+        setDrag({ kind: 'line', id: todo.id, index });
+        try {
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain', String(index));
+        } catch {
+          /* 个别浏览器限制：忽略 */
+        }
+      }
+
+      function overLine(event, todo, index) {
+        if (!drag || drag.kind !== 'line' || drag.id !== todo.id || drag.index === index) return;
+        event.preventDefault();
+        const key = `${todo.id}:${index}`;
+        if (dropKey !== key) setDropKey(key);
+      }
+
+      function dropOnLine(event, todo, index) {
+        event.preventDefault();
+        const source = drag;
+        setDrag(null);
+        setDropKey('');
+        if (!source || source.kind !== 'line' || source.id !== todo.id || source.index === index) return;
+        void moveLine(todo, source.index, index);
+      }
+
+      /** 行序改动写回墙：text 与 lineStatuses 一起重排，别的客户端也看到新顺序。 */
+      function moveLine(todo, from, to) {
+        const lines = String(todo.text || '').split('\n');
+        if (from < 0 || to < 0 || from >= lines.length || to >= lines.length) return undefined;
+        const insertAt = from < to ? to - 1 : to;
+        const nextLines = lines.slice();
+        const nextStatuses = todoLineStatuses(todo).slice();
+        const movedLine = nextLines.splice(from, 1)[0];
+        const movedStatus = nextStatuses.splice(from, 1)[0];
+        nextLines.splice(insertAt, 0, movedLine);
+        nextStatuses.splice(insertAt, 0, movedStatus);
+        return actions.updateTodo(todo, { text: nextLines.join('\n'), lineStatuses: nextStatuses });
+      }
+
       function endDrag() {
-        setDragId(null);
-        setDropId(null);
+        setDrag(null);
+        setDropKey('');
       }
 
       function startEdit(todo) {
@@ -5386,8 +5442,10 @@ window.__ModuleLoader__.load({
 
       function renderCard(todo) {
         const editing = editingId === todo.id;
-        const draggable = canDrag(todo);
+        const draggableCard = canDragCard(todo);
+        const movableLines = canMoveLines(todo);
         const rows = visibleRows(todo);
+        const draggingCard = Boolean(drag && drag.kind === 'card' && drag.id === todo.id);
         return h(
           'article',
           {
@@ -5395,16 +5453,13 @@ window.__ModuleLoader__.load({
             className: cx(
               'dw-todo',
               todo.status === 'done' && 'is-done',
-              draggable && 'is-draggable',
-              dragId === todo.id && 'is-dragging',
-              dropId === todo.id && 'is-drop-target',
+              draggableCard && 'is-draggable',
+              draggingCard && 'is-dragging',
+              dropKey === todo.id && 'is-drop-target',
             ),
-            draggable,
-            onDragStart: (event) => beginDrag(event, todo),
-            onDragEnd: endDrag,
-            onDragOver: (event) => overDrag(event, todo),
-            onDragLeave: () => setDropId((current) => (current === todo.id ? null : current)),
-            onDrop: (event) => dropOn(event, todo),
+            onDragOver: (event) => overCard(event, todo),
+            onDragLeave: () => setDropKey((current) => (current === todo.id ? '' : current)),
+            onDrop: (event) => dropOnCard(event, todo),
           },
           h(
             'div',
@@ -5443,15 +5498,34 @@ window.__ModuleLoader__.load({
                 { className: 'dw-todo__text' },
                 rows.map((row) => {
                   if (row.line.trim() === '') {
-                    return h('div', { key: `blank-${row.index}`, className: 'dw-todo__line is-blank' }, '\u00a0');
+                    return h('div', {
+                      key: `blank-${row.index}`,
+                      className: 'dw-todo__line is-blank',
+                      onDragOver: (event) => overLine(event, todo, row.index),
+                      onDrop: (event) => dropOnLine(event, todo, row.index),
+                    }, '\u00a0');
                   }
                   const statusMeta = statuses[row.status] || statuses.todo;
                   const menuOpen = Boolean(menu && menu.todoId === todo.id && menu.text === row.line);
+                  const lineKey = `${todo.id}:${row.index}`;
+                  const draggingLine = Boolean(drag && drag.kind === 'line' && drag.id === todo.id && drag.index === row.index);
                   return h(
                     'div',
                     {
                       key: row.index,
-                      className: cx('dw-todo__line', row.status === 'doing' && 'is-doing', row.status === 'done' && 'is-done'),
+                      className: cx(
+                        'dw-todo__line',
+                        row.status === 'doing' && 'is-doing',
+                        row.status === 'done' && 'is-done',
+                        draggingLine && 'is-dragging',
+                        dropKey === lineKey && 'is-drop-target',
+                      ),
+                      draggable: movableLines,
+                      onDragStart: (event) => beginLineDrag(event, todo, row.index),
+                      onDragEnd: endDrag,
+                      onDragOver: (event) => overLine(event, todo, row.index),
+                      onDragLeave: () => setDropKey((current) => (current === lineKey ? '' : current)),
+                      onDrop: (event) => dropOnLine(event, todo, row.index),
                       onContextMenu: (event) => {
                         event.preventDefault();
                         setMenu({ todoId: todo.id, text: row.line });
@@ -5504,7 +5578,20 @@ window.__ModuleLoader__.load({
                 }
               },
             }),
-            draggable ? h('span', { className: 'dw-todo__grip', 'aria-hidden': 'true', title: t('dragHint') }, '⋮⋮') : null,
+            draggableCard
+              ? h(
+                  'span',
+                  {
+                    className: 'dw-todo__grip',
+                    'aria-hidden': 'true',
+                    title: t('dragHint'),
+                    draggable: true,
+                    onDragStart: (event) => beginCardDrag(event, todo),
+                    onDragEnd: endDrag,
+                  },
+                  '⋮⋮',
+                )
+              : null,
           ),
         );
       }
@@ -5524,7 +5611,7 @@ window.__ModuleLoader__.load({
                 onClick: () => setShowHidden((value) => !value),
                 title: t('hiddenHint'),
               },
-              showHidden ? t('backToTodos') : `${t('hiddenList')} (${hiddenRows.length})`,
+              showHidden ? t('backToTodos') : `${t('showHiddenList')} (${hiddenRows.length})`,
             ),
             h(
               'button',

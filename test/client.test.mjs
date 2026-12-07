@@ -120,7 +120,7 @@ test('品牌版本号与待办：显示版本、无分类、可点状态图标',
   assert.match(SOURCE, /lineStatuses/, '待办必须使用逐行状态字段');
   assert.doesNotMatch(SOURCE, /dw-sub/, '品牌下的副标题区域必须删除');
   assert.doesNotMatch(SOURCE, /dw-lane__head/, '分类栏头必须删除');
-  assert.doesNotMatch(SOURCE, /draggable:/, '不再使用拖拽分类');
+  assert.doesNotMatch(SOURCE, /dw-lane__head|laneDrag|dropLane/, '不再使用按分类拖拽');
 });
 
 test('样式：Coral 毛毡桌面 / 棉纸文具 / letterpress 设计系统', () => {
@@ -343,10 +343,10 @@ test('待办：可拖动排序、右键隐藏，并提供隐藏列表', () => {
   assert.ok(SOURCE.includes("className: 'dw-line-menu'"), '行上右键要有菜单');
   assert.ok(SOURCE.includes("t('hideThis')") && SOURCE.includes("t('hideCard')"), '菜单要能隐藏一行或整张');
   assert.ok(SOURCE.includes('dw-hidden-list'), '隐藏列表要能列出来');
-  assert.ok(SOURCE.includes("t('hiddenList')"), '要有隐藏列表入口');
+  assert.ok(SOURCE.includes("t('showHiddenList')"), '要有显示隐藏的入口');
   assert.ok(SOURCE.includes('showHidden'), '隐藏列表要能切换');
   const dict = applyPlugin().dictionaries['dsh-ding-wall'];
-  for (const key of ['hide', 'unhide', 'hiddenList', 'backToTodos', 'hiddenEmpty', 'dragHint']) {
+  for (const key of ['hide', 'unhide', 'hiddenList', 'showHiddenList', 'backToTodos', 'hiddenEmpty', 'dragHint']) {
     assert.equal(typeof dict.zh[key], 'string', 'zh.' + key);
     assert.equal(typeof dict.en[key], 'string', 'en.' + key);
   }
