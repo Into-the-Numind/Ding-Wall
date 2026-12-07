@@ -4806,6 +4806,21 @@ window.__ModuleLoader__.load({
 .dw-todo__line.is-dragging { opacity: 0.45; }
 .dw-todo__line.is-drop-target { box-shadow: inset 0 2px 0 var(--dw-red); }
 
+/* 每张卡名字后面的「显示隐藏」 */
+.dw-todo__hidden-toggle {
+  padding: 1px 7px;
+  border: 1px solid var(--dw-rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dw-ink-faint);
+  font-size: 9.5px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.dw-todo__hidden-toggle:hover { color: var(--dw-ink); border-color: var(--dw-ink-faint); }
+.dw-todo__hidden-toggle.is-open { color: var(--dw-red-deep); border-color: rgba(185, 184, 255, 0.5); background: rgba(185, 184, 255, 0.12); }
+.dw-todo .dw-hidden-list { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--dw-rule); }
+
 `;
 
 
@@ -5218,7 +5233,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-        /* ------------------------------------------------------------ 待办 */
+            /* ------------------------------------------------------------ 待办 */
     const TODO_PREFS_KEY = 'ding-wall.todos.prefs.v1';
     const TODO_STATUSES = ['todo', 'doing', 'done'];
 
@@ -5260,7 +5275,7 @@ window.__ModuleLoader__.load({
       const [draft, setDraft] = useState('');
       const [armed, setArmed] = useState(null);
       const [prefs, setPrefs] = useState(loadTodoPrefs);
-      const [showHidden, setShowHidden] = useState(false);
+      const [openHidden, setOpenHidden] = useState('');
       const [menu, setMenu] = useState(null);
       const [drag, setDrag] = useState(null);
       const [dropKey, setDropKey] = useState('');
@@ -5313,12 +5328,21 @@ window.__ModuleLoader__.load({
           .filter((row) => row.line.trim() === '' || !hiddenSet.has(todoLineKey(todo.id, row.line)));
       }
 
-      function isFullyHidden(todo) {
-        return visibleRows(todo).every((row) => row.line.trim() === '');
+      /** 这张卡被隐藏的行（顺序与原文一致）。 */
+      function hiddenRowsOf(todo) {
+        const statusesOfLines = todoLineStatuses(todo);
+        const rows = [];
+        String(todo.text || '')
+          .split('\n')
+          .forEach((line, index) => {
+            if (line.trim() === '') return;
+            if (!hiddenSet.has(todoLineKey(todo.id, line))) return;
+            rows.push({ line, index, status: statusesOfLines[index] });
+          });
+        return rows;
       }
 
-      const visibleTodos = data.todos.filter((todo) => !isFullyHidden(todo));
-      const orderedTodos = visibleTodos.slice().sort((a, b) => {
+      const orderedTodos = data.todos.slice().sort((a, b) => {
         const indexA = orderIds.indexOf(a.id);
         const indexB = orderIds.indexOf(b.id);
         if (indexA !== -1 && indexB !== -1) return indexA - indexB;
@@ -5327,22 +5351,10 @@ window.__ModuleLoader__.load({
         return Date.parse(b.createdAt) - Date.parse(a.createdAt);
       });
 
-      const hiddenRows = [];
-      for (const todo of data.todos) {
-        const statusesOfLines = todoLineStatuses(todo);
-        String(todo.text || '')
-          .split('\n')
-          .forEach((line, index) => {
-            if (line.trim() === '') return;
-            if (!hiddenSet.has(todoLineKey(todo.id, line))) return;
-            hiddenRows.push({ todo, line, index, status: statusesOfLines[index] });
-          });
-      }
-
       /* ---------------- 拖动：卡片（只拖自己的）与卡内行 ---------------- */
 
       function canDragCard(todo) {
-        return Boolean(meId && todo.authorId === meId) && !showHidden;
+        return Boolean(meId && todo.authorId === meId);
       }
 
       function beginCardDrag(event, todo) {
@@ -5358,7 +5370,7 @@ window.__ModuleLoader__.load({
       }
 
       function overCard(event, todo) {
-        if (!drag || drag.kind !== 'card' || drag.id === todo.id || showHidden) return;
+        if (!drag || drag.kind !== 'card' || drag.id === todo.id) return;
         event.preventDefault();
         if (dropKey !== todo.id) setDropKey(todo.id);
       }
@@ -5377,7 +5389,7 @@ window.__ModuleLoader__.load({
       }
 
       function canMoveLines(todo) {
-        return Boolean(meId && todo.authorId === meId) && !showHidden && editingId !== todo.id;
+        return Boolean(meId && todo.authorId === meId) && editingId !== todo.id;
       }
 
       function beginLineDrag(event, todo, index) {
@@ -5445,6 +5457,8 @@ window.__ModuleLoader__.load({
         const draggableCard = canDragCard(todo);
         const movableLines = canMoveLines(todo);
         const rows = visibleRows(todo);
+        const hiddenRows = hiddenRowsOf(todo);
+        const hiddenOpen = openHidden === todo.id;
         const draggingCard = Boolean(drag && drag.kind === 'card' && drag.id === todo.id);
         return h(
           'article',
@@ -5466,6 +5480,22 @@ window.__ModuleLoader__.load({
             { className: 'dw-todo__top' },
             h('span', { className: 'dw-face-mini', 'aria-hidden': 'true' }, actions.emojiOf(todo.authorId)),
             h('span', null, actions.nameOf(todo.authorId)),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: cx('dw-todo__hidden-toggle', hiddenOpen && 'is-open'),
+                onClick: () => {
+                  if (hiddenRows.length === 0) {
+                    actions.toast(t('hiddenEmpty'));
+                    return;
+                  }
+                  setOpenHidden((current) => (current === todo.id ? '' : todo.id));
+                },
+                title: t('hiddenHint'),
+              },
+              hiddenOpen ? t('backToTodos') : `${t('showHiddenList')} (${hiddenRows.length})`,
+            ),
             todo.demo ? h('span', { className: 'dw-chip dw-chip--demo' }, t('demoTag')) : null,
             h('span', { className: 'dw-spacer' }),
             h('span', { className: 'dw-note__time' }, relTime(todo.createdAt, lang)),
@@ -5562,6 +5592,20 @@ window.__ModuleLoader__.load({
                       : null,
                   );
                 }),
+                hiddenOpen && hiddenRows.length > 0
+                  ? h(
+                      'div',
+                      { className: 'dw-hidden-list' },
+                      hiddenRows.map((row) =>
+                        h(
+                          'div',
+                          { key: `hidden-${row.index}`, className: 'dw-hidden-row' },
+                          h('span', { className: 'dw-hidden-row__text' }, row.line),
+                          h('button', { type: 'button', className: 'dw-linkbtn', onClick: () => unhideLine(todo, row.line) }, t('unhide')),
+                        ),
+                      ),
+                    )
+                  : null,
               ),
           h(
             'div',
@@ -5604,44 +5648,17 @@ window.__ModuleLoader__.load({
           tools: [
             h(
               'button',
-              {
-                key: 'hidden',
-                type: 'button',
-                className: cx('dw-btn', 'dw-btn--small', showHidden && 'dw-btn--primary'),
-                onClick: () => setShowHidden((value) => !value),
-                title: t('hiddenHint'),
-              },
-              showHidden ? t('backToTodos') : `${t('showHiddenList')} (${hiddenRows.length})`,
-            ),
-            h(
-              'button',
               { key: 'add', type: 'button', className: 'dw-btn dw-btn--small', onClick: () => onCompose('todo') },
               `＋ ${t('addTodo')}`,
             ),
           ],
         }),
-        showHidden
-          ? hiddenRows.length === 0
-            ? h('p', { className: 'dw-todos__empty' }, t('hiddenEmpty'))
-            : h(
-                'div',
-                { className: 'dw-hidden-list' },
-                hiddenRows.map((row) =>
-                  h(
-                    'div',
-                    { key: `${row.todo.id}-${row.index}`, className: 'dw-hidden-row' },
-                    h('span', { className: 'dw-hidden-row__who' }, `${actions.emojiOf(row.todo.authorId)} ${actions.nameOf(row.todo.authorId)}`),
-                    h('span', { className: 'dw-hidden-row__text' }, row.line),
-                    h('button', { type: 'button', className: 'dw-linkbtn', onClick: () => unhideLine(row.todo, row.line) }, t('unhide')),
-                  ),
-                ),
-              )
-          : data.todos.length === 0 || orderedTodos.length === 0
-            ? h(EmptyBox, {
-                title: orderedTodos.length === 0 && data.todos.length > 0 ? t('allHidden') : t('emptyTodosTitle'),
-                actions: [h(Strike, { key: 'add', label: t('addTodo'), primary: true, onClick: () => onCompose('todo') })],
-              })
-            : h('div', { className: 'dw-cards' }, orderedTodos.map(renderCard)),
+        data.todos.length === 0
+          ? h(EmptyBox, {
+              title: t('emptyTodosTitle'),
+              actions: [h(Strike, { key: 'add', label: t('addTodo'), primary: true, onClick: () => onCompose('todo') })],
+            })
+          : h('div', { className: 'dw-cards' }, orderedTodos.map(renderCard)),
       );
     }
 
