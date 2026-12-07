@@ -4770,6 +4770,10 @@ window.__ModuleLoader__.load({
 }
 
 
+/* 暗色层：Coral 给栏目留了浅色纸底，这里改回透明，暗色文字才看得见 */
+.dw-section--ideas { background-color: transparent; }
+.dw-section--echo { background-color: transparent; }
+
 /* 待办：按行隐藏的右键菜单与隐藏列表 */
 .dw-todo__line { position: relative; }
 .dw-line-menu {
