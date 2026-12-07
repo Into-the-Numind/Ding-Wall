@@ -217,7 +217,7 @@ const BOOK_BLOCK = (() => {
 function loadBookingsModule() {
   const factory = new Function(
     BOOK_BLOCK +
-      'return { BOOK_TAG, encodeBooking, decodeBooking, splitBookings, monthGrid, conflictsOf, overlapsWith, hasConflict, bookingsOn, minutesOf, rangeLabel, isDateKey, keyOfDate, BOOK_START_TIMES, BOOK_END_TIMES, timeChoices };',
+      'return { BOOK_TAG, HIDE_TAG, encodeBooking, decodeBooking, encodeHideIndex, decodeHideIndex, splitBookings, monthGrid, conflictsOf, overlapsWith, hasConflict, bookingsOn, minutesOf, rangeLabel, isDateKey, keyOfDate, BOOK_START_TIMES, BOOK_END_TIMES, timeChoices };',
   );
   return factory();
 }
@@ -371,3 +371,18 @@ test('删除可撤销：三类内容都有 10 秒撤销入口，并把内容挂�
   }
 });
 
+test('隐藏清单：编码成一条标记便签，和其他便签分开，并带上记录 id', () => {
+  const api = loadBookingsModule();
+  const text = api.encodeHideIndex([{ todoId: 't1', text: '第一行' }, { todoId: 't1', text: '第二行' }]);
+  assert.ok(text.startsWith(api.HIDE_TAG));
+  const idea = { id: 'h1', text, createdAt: '2026-12-07T00:00:00.000Z', updatedAt: '2026-12-07T00:00:00.000Z' };
+  const decoded = api.decodeHideIndex(idea);
+  assert.equal(decoded.entries.length, 2);
+  const split = api.splitBookings([{ id: 'a', text: '普通便签' }, idea]);
+  assert.equal(split.ideas.length, 1);
+  assert.equal(split.hidden.length, 2);
+  assert.equal(split.hideRecord.id, 'h1');
+  // 重复项去重；超长时丢最早的，保证还能写进墙
+  const dup = api.encodeHideIndex([{ todoId: 't1', text: 'x' }, { todoId: 't1', text: 'x' }]);
+  assert.equal(JSON.parse(dup.slice(api.HIDE_TAG.length)).hidden.length, 1);
+});

@@ -575,18 +575,70 @@ window.__ModuleLoader__.load({
       };
     }
 
-    /** 拆成「墙上真正的便签」和「日历预订」两部分。 */
+    /** 拆成「墙上真正的便签」「日历预订」和「共享隐藏清单」三部分。 */
+    const HIDE_TAG = '⟦DW-HIDE/1⟧';
+
+    /** 共享的「隐藏行」清单：一条带标记的便签，内容是 JSON；全队看到同一份。 */
+    function encodeHideIndex(entries) {
+      const clean = [];
+      const seen = new Set();
+      for (const entry of Array.isArray(entries) ? entries : []) {
+        if (!entry || typeof entry.todoId !== 'string' || typeof entry.text !== 'string') continue;
+        if (!entry.todoId || !entry.text) continue;
+        const key = `${entry.todoId}\u0000${entry.text}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        clean.push({ todoId: entry.todoId, text: entry.text });
+      }
+      // 记录本身就是一条便签，受便签长度上限约束：超了就从最早的开始丢。
+      let payload = JSON.stringify({ version: 1, hidden: clean });
+      while (clean.length > 0 && HIDE_TAG.length + payload.length > 1900) {
+        clean.shift();
+        payload = JSON.stringify({ version: 1, hidden: clean });
+      }
+      return `${HIDE_TAG}${payload}`;
+    }
+
+    function decodeHideIndex(idea) {
+      if (!idea || typeof idea.text !== 'string' || idea.text.slice(0, HIDE_TAG.length) !== HIDE_TAG) return null;
+      try {
+        const parsed = JSON.parse(idea.text.slice(HIDE_TAG.length));
+        const list = parsed && Array.isArray(parsed.hidden) ? parsed.hidden : [];
+        const entries = list
+          .filter((entry) => entry && typeof entry.todoId === 'string' && typeof entry.text === 'string' && entry.todoId && entry.text)
+          .map((entry) => ({ todoId: entry.todoId, text: entry.text }));
+        return { entries };
+      } catch {
+        return null;
+      }
+    }
+
     function splitBookings(ideas) {
       const list = Array.isArray(ideas) ? ideas : [];
       const wallIdeas = [];
       const bookings = [];
+      let hideRecord = null;
+      let hidden = [];
       for (const idea of list) {
         const booking = decodeBooking(idea);
-        if (booking) bookings.push(booking);
-        else wallIdeas.push(idea);
+        if (booking) {
+          bookings.push(booking);
+          continue;
+        }
+        const hideIndex = decodeHideIndex(idea);
+        if (hideIndex) {
+          const stamp = String(idea.updatedAt || idea.createdAt || '');
+          const current = hideRecord ? String(hideRecord.updatedAt || hideRecord.createdAt || '') : '';
+          if (!hideRecord || stamp > current) {
+            hideRecord = idea;
+            hidden = hideIndex.entries;
+          }
+          continue;
+        }
+        wallIdeas.push(idea);
       }
       bookings.sort((a, b) => (a.date === b.date ? minutesOf(a.start) - minutesOf(b.start) : a.date < b.date ? -1 : 1));
-      return { ideas: wallIdeas, bookings };
+      return { ideas: wallIdeas, bookings, hidden, hideRecord };
     }
 
     function overlapsWith(a, b) {
@@ -5237,11 +5289,11 @@ window.__ModuleLoader__.load({
       );
     }
 
-            /* ------------------------------------------------------------ 待办 */
+                /* ------------------------------------------------------------ 待办 */
     const TODO_PREFS_KEY = 'ding-wall.todos.prefs.v1';
     const TODO_STATUSES = ['todo', 'doing', 'done'];
 
-    /** 排序与隐藏只存本机：墙的接口没有这些字段，也没法让服务端存。 */
+    /** 本机只留「卡片顺序」；隐藏清单改为存在墙上、全员共享。 */
     function loadTodoPrefs() {
       try {
         const raw = window.localStorage.getItem(TODO_PREFS_KEY);
@@ -5274,15 +5326,29 @@ window.__ModuleLoader__.load({
       return `${todoId}\u0000${text}`;
     }
 
+    function hiddenEntryOf(todo, line) {
+      return { todoId: todo.id, text: line };
+    }
+
     function TodosSection({ data, t, lang, me, actions, onCompose }) {
       const [editingId, setEditingId] = useState(null);
       const [draft, setDraft] = useState('');
       const [armed, setArmed] = useState(null);
-      const [prefs, setPrefs] = useState(loadTodoPrefs);
       const [openHidden, setOpenHidden] = useState('');
       const [menu, setMenu] = useState(null);
       const [drag, setDrag] = useState(null);
       const [dropKey, setDropKey] = useState('');
+      const [prefs, setPrefs] = useState(loadTodoPrefs);
+      const [optimisticHidden, setOptimisticHidden] = useState(null);
+      const migrated = useRef(false);
+      const seedEntries = useRef(
+        loadTodoPrefs()
+          .hiddenLines.map((key) => {
+            const index = key.indexOf('\u0000');
+            return index > 0 ? { todoId: key.slice(0, index), text: key.slice(index + 1) } : null;
+          })
+          .filter(Boolean),
+      );
       const statuses = {
         todo: { label: t('statusTodo'), glyph: '○', next: 'doing' },
         doing: { label: t('statusDoing'), glyph: '◐', next: 'done' },
@@ -5290,8 +5356,23 @@ window.__ModuleLoader__.load({
       };
 
       const meId = me ? me.id : '';
-      const hiddenSet = new Set(prefs.hiddenLines);
+      const wallEntries = Array.isArray(data.hidden) ? data.hidden : [];
+      const entries = optimisticHidden || (data.hideRecord ? wallEntries : seedEntries.current);
+      const hiddenSet = new Set(entries.map((entry) => todoLineKey(entry.todoId || '', entry.text || '')));
       const orderIds = (prefs.order && prefs.order[meId]) || [];
+
+      // 旧版本把隐藏存在本机：墙上还没有共享记录时，把本机那份迁上去一次。
+      useEffect(() => {
+        if (migrated.current) return;
+        if (!data) return;
+        if (data.hideRecord || seedEntries.current.length === 0) {
+          migrated.current = true;
+          return;
+        }
+        migrated.current = true;
+        applyHidden(seedEntries.current);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [data]);
 
       // 右键菜单：点别处或滚动就收起来。
       useEffect(() => {
@@ -5305,21 +5386,39 @@ window.__ModuleLoader__.load({
         };
       }, [menu]);
 
-      function persist(next) {
-        setPrefs(next);
-        saveTodoPrefs(next);
+      function cacheHiddenToLocal(next) {
+        saveTodoPrefs({ ...prefs, hiddenLines: next.map((entry) => todoLineKey(entry.todoId, entry.text)) });
+      }
+
+      function applyHidden(next) {
+        const seen = new Set();
+        const unique = [];
+        for (const entry of next) {
+          if (!entry || !entry.todoId || !entry.text) continue;
+          const key = todoLineKey(entry.todoId, entry.text);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          unique.push({ todoId: entry.todoId, text: entry.text });
+        }
+        setOptimisticHidden(unique);
+        cacheHiddenToLocal(unique);
+        Promise.resolve(actions.saveHidden(unique))
+          .catch(() => {})
+          .finally(() => setOptimisticHidden(null));
       }
 
       function hideLines(todo, lines) {
-        const keys = lines.filter((line) => line.trim() !== '').map((line) => todoLineKey(todo.id, line));
-        if (keys.length === 0) return;
-        persist({ ...prefs, hiddenLines: Array.from(new Set(prefs.hiddenLines.concat(keys))) });
+        const additions = lines
+          .filter((line) => line.trim() !== '')
+          .map((line) => hiddenEntryOf(todo, line));
+        if (additions.length === 0) return;
+        applyHidden(entries.concat(additions));
         setMenu(null);
       }
 
       function unhideLine(todo, line) {
         const key = todoLineKey(todo.id, line);
-        persist({ ...prefs, hiddenLines: prefs.hiddenLines.filter((item) => item !== key) });
+        applyHidden(entries.filter((entry) => todoLineKey(entry.todoId, entry.text) !== key));
       }
 
       // 每张卡可见的行（被隐藏的行只是不画出来，原文和行状态都不动）。
@@ -5389,7 +5488,9 @@ window.__ModuleLoader__.load({
         const index = next.indexOf(todo.id);
         if (index < 0) return;
         next.splice(index, 0, source.id);
-        persist({ ...prefs, order: { ...prefs.order, [meId]: next } });
+        const nextPrefs = { ...prefs, order: { ...prefs.order, [meId]: next } };
+        setPrefs(nextPrefs);
+        saveTodoPrefs({ ...nextPrefs, hiddenLines: entries.map((entry) => todoLineKey(entry.todoId, entry.text)) });
       }
 
       function canMoveLines(todo) {
@@ -7250,6 +7351,25 @@ window.__ModuleLoader__.load({
         await refresh();
       }
 
+      /** 隐藏清单存在墙上：一次写入/更新那条 ⟦DW-HIDE/1⟧ 记录，全队实时同步。 */
+      async function saveHidden(entries) {
+        const text = encodeHideIndex(entries);
+        const member = meRef.current;
+        try {
+          if (view && view.hideRecord) {
+            await request(`/ideas/${view.hideRecord.id}`, { method: 'PATCH', body: { text } });
+          } else if (member) {
+            await request('/ideas', { method: 'POST', body: { text }, memberId: member.id });
+          } else {
+            showToast(t('calendarNeedIdentity'));
+            return;
+          }
+          await refresh();
+        } catch (error) {
+          showToast(String(error && error.message ? error.message : error));
+        }
+      }
+
       async function deleteBooking(booking) {
         await request(`/ideas/${booking.id}`, { method: 'DELETE' });
         await refresh();
@@ -7421,6 +7541,7 @@ window.__ModuleLoader__.load({
         memberOf: (memberId) => memberById(memberId),
         saveBooking,
         deleteBooking,
+        saveHidden,
         toast: showToast,
         openIdea: (id) => setOpenIdeaId(id),
         closeIdea: () => setOpenIdeaId(null),
