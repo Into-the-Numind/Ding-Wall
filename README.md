@@ -6,7 +6,7 @@
 
 安装后默认连接团队共享墙：首次打开面板时输入一次团队访问码即可开始使用；想单独使用也可以切回本机墙。
 
-[English](README.en.md) · **简体中文** · [让 Agent 安装](#让-agent-安装) · [手动安装](#手动安装) · [截图](#截图) · [功能](#功能)
+[English](README.en.md) · **简体中文** · [让 Agent 安装](#让-agent-安装) · [让 Agent 更新](AGENT-UPDATE.md) · [手动安装](#手动安装) · [截图](#截图) · [功能](#功能)
 
 ![钉一钉面板](screenshots/panel-wide.png)
 
