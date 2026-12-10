@@ -5930,6 +5930,15 @@ window.__ModuleLoader__.load({
   letter-spacing: 0;
 }
 
+
+/* 待办右键菜单：以鼠标点击点为左上角出现（贴边时自动收回可视区域） */
+.dw-line-menu {
+  top: auto;
+  right: auto;
+  left: 0;
+  transform: none !important;
+}
+
 `;
 
 
@@ -6702,7 +6711,25 @@ window.__ModuleLoader__.load({
                       onDrop: (event) => dropOnLine(event, todo, row.index),
                       onContextMenu: (event) => {
                         event.preventDefault();
-                        setMenu({ todoId: todo.id, text: row.line });
+                        const lineRect = event.currentTarget.getBoundingClientRect();
+                        const scroll = event.currentTarget.closest('.dw-scroll');
+                        const bounds = scroll
+                          ? scroll.getBoundingClientRect()
+                          : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+                        const menuWidth = 158;
+                        const menuHeight = 96;
+                        const x = event.clientX - lineRect.left;
+                        const y = event.clientY - lineRect.top;
+                        const minX = Math.max(0, bounds.left - lineRect.left + 8);
+                        const maxX = Math.max(minX, Math.min(lineRect.width - 8, bounds.right - lineRect.left - menuWidth - 8));
+                        const minY = Math.max(0, bounds.top - lineRect.top + 8);
+                        const maxY = Math.max(minY, bounds.bottom - lineRect.top - menuHeight - 8);
+                        setMenu({
+                          todoId: todo.id,
+                          text: row.line,
+                          x: Math.max(minX, Math.min(x, maxX)),
+                          y: Math.max(minY, Math.min(y, maxY)),
+                        });
                       },
                     },
                     h(
@@ -6725,7 +6752,11 @@ window.__ModuleLoader__.load({
                     menuOpen
                       ? h(
                           'div',
-                          { className: 'dw-line-menu', onClick: (event) => event.stopPropagation() },
+                          {
+                            className: 'dw-line-menu',
+                            style: { left: `${menu.x}px`, top: `${menu.y}px` },
+                            onClick: (event) => event.stopPropagation(),
+                          },
                           h('button', { type: 'button', className: 'dw-menu__item', onClick: () => hideLines(todo, [row.line]) }, t('hideThis')),
                           h(
                             'button',

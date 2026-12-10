@@ -172,6 +172,12 @@ test('匿名信：点击打开详情弹窗，点赞使用纸片拇指 icon，无
   assert.ok(!SOURCE.includes("title: open ? t('fold') : t('read')"), '不能保留旧的展开/收起按钮');
 });
 
+test('待办右键菜单：跟随鼠标点击点出现', () => {
+  assert.ok(SOURCE.includes('event.clientX - lineRect.left'), '菜单必须读取鼠标 clientX');
+  assert.ok(SOURCE.includes('event.clientY - lineRect.top'), '菜单必须读取鼠标 clientY');
+  assert.ok(SOURCE.includes("style: { left: `${menu.x}px`, top: `${menu.y}px` }"), '菜单必须用点击坐标定位');
+});
+
 test('产物纯净：无 import、无 Node/平台包、无外链请求', () => {
   assert.ok(!/^\s*import\s/m.test(SOURCE), '浏览器 bundle 不能有 import 语句');
   assert.ok(!/require\(['"](?!react['"])/.test(SOURCE), '不能 require 平台包之外的模块');

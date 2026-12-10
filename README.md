@@ -50,6 +50,10 @@
 | --- | --- |
 | ![预订表单](screenshots/booking-form.png) | ![窄面板](screenshots/panel-narrow.png) |
 
+| 待办右键菜单（跟随点击点） |
+| --- |
+| ![待办右键菜单](screenshots/todo-menu.png) |
+
 
 ## 功能
 

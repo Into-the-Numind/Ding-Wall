@@ -50,6 +50,10 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 | --- | --- |
 | ![Booking form](screenshots/booking-form.png) | ![Narrow panel](screenshots/panel-narrow.png) |
 
+| To-do context menu at the pointer |
+| --- |
+| ![To-do context menu](screenshots/todo-menu.png) |
+
 
 ## Features
 
