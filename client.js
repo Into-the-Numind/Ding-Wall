@@ -5876,6 +5876,23 @@ window.__ModuleLoader__.load({
 .dw-linkbtn--danger { color: var(--dw-paid); }
 .dw-counter.is-near-limit { color: var(--dw-paid-deep); }
 
+
+/* HUM：每张待办是一张独立卡纸，卡片之间留空隙 */
+.dw-cards { display: flex; flex-direction: column; gap: 14px; }
+.dw-todo {
+  border: 0;
+  border-bottom: 0;
+  border-radius: 16px;
+  padding: 16px 16px 14px;
+  background-color: var(--dw-card);
+  background-image: var(--dw-hum-grain), var(--dw-hum-fibre);
+  box-shadow: 0 3px 0 var(--dw-edge), 0 8px 16px -13px rgba(18, 22, 28, 0.28);
+}
+.dw-todo:last-child { border-bottom: 0; }
+.dw-todo:hover { background-color: #fffdf7; box-shadow: 0 3px 0 var(--dw-edge), 0 10px 20px -14px rgba(18, 22, 28, 0.3); }
+.dw-todo.is-drop-target { background-color: #fff5c9; border-radius: 16px; }
+.dw-todo__foot { border-top: 1px solid var(--dw-rule); padding-top: 9px; }
+
 `;
 
 
@@ -6080,20 +6097,6 @@ window.__ModuleLoader__.load({
               h('span', { 'aria-hidden': 'true' }, reaction.icon),
               h('span', { className: 'dw-react__count' }, String(idea.reactions?.[reaction.kind]?.count ?? 0)),
             ),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'dw-note__expand',
-              title: t('viewDetail'),
-              'aria-label': t('viewDetail'),
-              onClick: (event) => {
-                event.stopPropagation();
-                openDetail();
-              },
-            },
-            '↗',
           ),
         ),
       );

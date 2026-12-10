@@ -55,7 +55,7 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 
 - **Booking calendar** — a Monday-first month grid under the mailbox, with conflict warnings, 30-minute time dropdowns and 2,000-character bookings.
 - **Ideas as index cards** — one click to put a thought on the desk; click any note to open a larger detail card for full reading, reactions, pinning, editing or removal.
-- **To-dos as index cards** — every line has its own status icon; tap it to cycle Not started / In progress / Done.
+- **To-dos as index cards** — every card is a separate paper tile; each line has its own status icon, tap it to cycle Not started / In progress / Done. Drag order is local to you; finished lines can be hidden into a shared hidden list (`⟦DW-HIDE/1⟧`) that syncs through the wall, and deletes can be undone within 10 seconds.
 - **Anonymous mailbox** — opinions are posted without an author; the server does not store who wrote them. Open a letter to delete it (team moderation; still no author stored).
 - **Real-time team pulse** — presence, activity bars and a hand-drawn weekly rhythm.
 - **Morning paper** — a broadsheet view for stand-ups, refreshed daily.
