@@ -57,7 +57,9 @@ window.__ModuleLoader__.load({
       drawLetter: '拆一封',
       writeLetter: '投一封信',
       fire: '有戏',
-      echoSecond: '附议',
+      echoSecond: '点赞',
+      viewLetter: '查看信件',
+      letterDetailTitle: '匿名信',
       pinned: '已钉到最前',
       pin: '钉到最前',
       unpin: '取消置顶',
@@ -260,7 +262,9 @@ window.__ModuleLoader__.load({
       drawLetter: 'Draw a letter',
       writeLetter: 'Write a letter',
       fire: 'Love it',
-      echoSecond: 'Second',
+      echoSecond: 'Like',
+      viewLetter: 'View letter',
+      letterDetailTitle: 'Anonymous letter',
       pinned: 'Pinned to top',
       pin: 'Pin to top',
       unpin: 'Unpin',
@@ -5893,6 +5897,39 @@ window.__ModuleLoader__.load({
 .dw-todo.is-drop-target { background-color: #fff5c9; border-radius: 16px; }
 .dw-todo__foot { border-top: 1px solid var(--dw-rule); padding-top: 9px; }
 
+
+/* 点赞 icon 与信件详情弹窗 */
+.dw-thumb { display: block; width: 17px; height: 17px; flex: none; }
+.dw-react .dw-thumb { margin-top: -1px; }
+.dw-card--letter { width: min(640px, calc(100% - 32px)); padding: 26px 28px 22px; }
+.dw-echo-detail__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 15px; border-bottom: 1px solid var(--dw-rule); }
+.dw-echo-detail__time { font-family: var(--dw-font-body); font-size: 12px; color: var(--dw-ink-faint); }
+.dw-echo-detail__body { padding: 24px 2px 22px; }
+.dw-echo-detail__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--dw-font-body); font-size: 18px; font-weight: 500; line-height: 1.55; letter-spacing: -0.01em; color: var(--dw-ink); }
+.dw-echo-detail__foot { display: flex; align-items: center; gap: 10px; padding-top: 15px; border-top: 1px solid var(--dw-rule); }
+.dw-echo-detail__foot .dw-spacer { flex: 1; }
+
+
+/* 信件详情头部 chip 不要继承便签角标定位 */
+.dw-echo-detail__head .dw-chip,
+.dw-echo-detail__head .dw-chip--demo {
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  z-index: auto !important;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: var(--dw-paper);
+  color: var(--dw-ink-soft);
+  font-family: var(--dw-font-body);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
 `;
 
 
@@ -6770,9 +6807,143 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------ 匿名信箱 */
+    function ThumbIcon({ filled }) {
+      return h(
+        'svg',
+        {
+          className: 'dw-thumb',
+          viewBox: '0 0 24 24',
+          'aria-hidden': 'true',
+          focusable: 'false',
+        },
+        h('path', {
+          d: 'M7.3 10.4 10.3 4c.3-.7 1.4-.9 1.9-.2.3.4.4.9.2 1.4L12 9.2h5.1c1.1 0 1.9 1 1.7 2.1l-1.1 4.9a2 2 0 0 1-2 1.6H7.3',
+          fill: filled ? 'currentColor' : 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.8,
+          strokeLinejoin: 'round',
+          strokeLinecap: 'round',
+        }),
+        h('rect', {
+          x: '2.5',
+          y: '10.2',
+          width: '3.3',
+          height: '8.4',
+          rx: '1.1',
+          fill: filled ? 'currentColor' : 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.8,
+        }),
+      );
+    }
+
+    function EchoDetailSheet({ opinion, t, lang, actions, onClose }) {
+      const [armed, setArmed] = useState(false);
+      const mine = Boolean(actions.hasEchoed(opinion));
+      const moods = {
+        casual: t('moodCasual'),
+        suggest: t('moodSuggest'),
+        worry: t('moodWorry'),
+        vent: t('moodVent'),
+      };
+
+      useEffect(() => {
+        setArmed(false);
+      }, [opinion.id]);
+
+      useEffect(() => {
+        if (!armed) return undefined;
+        const timer = setTimeout(() => setArmed(false), 3200);
+        return () => clearTimeout(timer);
+      }, [armed]);
+
+      async function remove() {
+        if (!armed) {
+          setArmed(true);
+          return;
+        }
+        await actions.deleteOpinion(opinion);
+        onClose();
+      }
+
+      return h(
+        React.Fragment,
+        null,
+        h('div', { className: 'dw-scrim', onClick: onClose, 'aria-hidden': 'true' }),
+        h(
+          'div',
+          {
+            className: 'dw-card dw-card--letter dw-in',
+            role: 'dialog',
+            'aria-modal': 'true',
+            'aria-labelledby': 'dw-letter-detail-title',
+          },
+          h('h2', { className: 'dw-sr-only', id: 'dw-letter-detail-title' }, t('letterDetailTitle')),
+          h(
+            'header',
+            { className: 'dw-echo-detail__head' },
+            h('span', { className: `dw-mood dw-mood--${opinion.mood || 'casual'}` }, moods[opinion.mood] || moods.casual),
+            opinion.demo ? h('span', { className: 'dw-chip dw-chip--demo' }, t('demoTag')) : null,
+            h('span', { className: 'dw-spacer' }),
+            h('span', { className: 'dw-echo-detail__time' }, fullTime(opinion.createdAt, lang)),
+            h('button', { type: 'button', className: 'dw-close', onClick: onClose, 'aria-label': t('close') }, '×'),
+          ),
+          h('div', { className: 'dw-echo-detail__body' }, h('p', { className: 'dw-echo-detail__text' }, opinion.text)),
+          h(
+            'footer',
+            { className: 'dw-echo-detail__foot' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: cx('dw-react', 'dw-react--detail', mine && 'is-mine'),
+                'aria-pressed': mine,
+                onClick: () => actions.reactOpinion(opinion),
+                title: t('echoSecond'),
+              },
+              h(ThumbIcon, { filled: mine }),
+              h('span', { className: 'dw-react__count' }, String(opinion.reactions?.echo?.count ?? 0)),
+            ),
+            h('span', { className: 'dw-spacer' }),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: cx('dw-linkbtn', 'dw-linkbtn--danger', armed && 'is-armed'),
+                onClick: () => void remove(),
+              },
+              armed ? t('confirmDelete') : t('delete'),
+            ),
+          ),
+        ),
+      );
+    }
+
     function EchoSection({ data, t, lang, actions, onCompose }) {
       const [openId, setOpenId] = useState(null);
-      const [deleteConfirmId, setDeleteConfirmId] = useState(null);
+      const detail = openId ? data.opinions.find((item) => item.id === openId) || null : null;
+      const moods = {
+        casual: t('moodCasual'),
+        suggest: t('moodSuggest'),
+        worry: t('moodWorry'),
+        vent: t('moodVent'),
+      };
+
+      useEffect(() => {
+        if (openId && !data.opinions.some((item) => item.id === openId)) setOpenId(null);
+      }, [data.opinions, openId]);
+
+      useEffect(() => {
+        if (!openId) return undefined;
+        function onKeyDown(event) {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          setOpenId(null);
+        }
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+      }, [openId]);
+
       function drawLetter() {
         if (data.opinions.length === 0) {
           actions.toast(t('emptyLettersTitle'));
@@ -6781,12 +6952,7 @@ window.__ModuleLoader__.load({
         const pick = data.opinions[Math.floor(Math.random() * data.opinions.length)];
         setOpenId(pick.id);
       }
-      const moods = {
-        casual: t('moodCasual'),
-        suggest: t('moodSuggest'),
-        worry: t('moodWorry'),
-        vent: t('moodVent'),
-      };
+
       return h(
         'section',
         { className: 'dw-section dw-section--echo dw-in' },
@@ -6810,16 +6976,25 @@ window.__ModuleLoader__.load({
             : h(
                 'div',
                 { className: 'dw-letters' },
-                data.opinions.map((opinion) => {
-                  const open = openId === opinion.id;
-                  return h(
+                data.opinions.map((opinion) =>
+                  h(
                     'article',
                     {
                       key: opinion.id,
-                      className: cx('dw-letter', open && 'is-open'),
+                      className: 'dw-letter',
+                      role: 'button',
+                      tabIndex: 0,
+                      'aria-label': t('viewLetter'),
                       onClick: (event) => {
                         if (event.target.closest('button')) return;
-                        setOpenId(open ? null : opinion.id);
+                        setOpenId(opinion.id);
+                      },
+                      onKeyDown: (event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setOpenId(opinion.id);
+                        }
                       },
                     },
                     h(
@@ -6830,7 +7005,7 @@ window.__ModuleLoader__.load({
                       h('span', { className: 'dw-spacer' }),
                       h('span', null, relTime(opinion.createdAt, lang)),
                     ),
-                    h('p', { className: cx('dw-letter__text', !open && 'is-clamped') }, opinion.text),
+                    h('p', { className: 'dw-letter__text is-clamped' }, opinion.text),
                     h(
                       'div',
                       { className: 'dw-letter__foot' },
@@ -6840,39 +7015,30 @@ window.__ModuleLoader__.load({
                           type: 'button',
                           className: cx('dw-react', Boolean(actions.hasEchoed(opinion)) && 'is-mine'),
                           'aria-pressed': Boolean(actions.hasEchoed(opinion)),
-                          onClick: () => actions.reactOpinion(opinion),
+                          onClick: (event) => {
+                            event.stopPropagation();
+                            actions.reactOpinion(opinion);
+                          },
                           title: t('echoSecond'),
                         },
-                        h('span', { 'aria-hidden': 'true' }, '≈'),
+                        h(ThumbIcon, { filled: Boolean(actions.hasEchoed(opinion)) }),
                         h('span', { className: 'dw-react__count' }, String(opinion.reactions?.echo?.count ?? 0)),
                       ),
-                      h('button', {
-                        type: 'button',
-                        className: 'dw-linkbtn',
-                        title: open ? t('fold') : t('read'),
-                        'aria-label': open ? t('fold') : t('read'),
-                        onClick: () => setOpenId(open ? null : opinion.id),
-                      }, open ? '⌃' : '⌄'),
-                      open
-                        ? h('button', {
-                            type: 'button',
-                            className: cx('dw-linkbtn', 'dw-linkbtn--danger', deleteConfirmId === opinion.id && 'is-armed'),
-                            onClick: () => {
-                              if (deleteConfirmId === opinion.id) {
-                                setDeleteConfirmId(null);
-                                void actions.deleteOpinion(opinion);
-                              } else {
-                                setDeleteConfirmId(opinion.id);
-                              }
-                            },
-                          }, deleteConfirmId === opinion.id ? t('confirmDelete') : t('delete'))
-                        : null,
                     ),
-                    open ? h('p', { className: 'dw-letter__stamp-line' }, fullTime(opinion.createdAt, lang)) : null,
-                  );
-                }),
+                  ),
+                ),
               ),
         ),
+        detail
+          ? h(EchoDetailSheet, {
+              key: detail.id,
+              opinion: detail,
+              t,
+              lang,
+              actions,
+              onClose: () => setOpenId(null),
+            })
+          : null,
       );
     }
 

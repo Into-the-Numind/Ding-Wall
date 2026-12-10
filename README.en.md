@@ -38,17 +38,17 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 | --- | --- |
 | ![Composer](screenshots/composer.png) | ![Identity](screenshots/identity.png) |
 
-| Note detail | Team pulse |
+| Note detail | Letter detail |
 | --- | --- |
-| ![Note detail](screenshots/note-detail.png) | ![Team pulse](screenshots/team-pulse.png) |
+| ![Note detail](screenshots/note-detail.png) | ![Letter detail](screenshots/letter-detail.png) |
 
-| Booking calendar | Booking form |
+| Team pulse | Booking calendar |
 | --- | --- |
-| ![Booking calendar](screenshots/booking-calendar.png) | ![Booking form](screenshots/booking-form.png) |
+| ![Team pulse](screenshots/team-pulse.png) | ![Booking calendar](screenshots/booking-calendar.png) |
 
-| Narrow panel | Team pulse |
+| Booking form | Narrow panel |
 | --- | --- |
-| ![Narrow panel](screenshots/panel-narrow.png) | ![Team pulse](screenshots/team-pulse.png) |
+| ![Booking form](screenshots/booking-form.png) | ![Narrow panel](screenshots/panel-narrow.png) |
 
 
 ## Features
@@ -56,7 +56,7 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 - **Booking calendar** — a Monday-first month grid under the mailbox, with conflict warnings, 30-minute time dropdowns and 2,000-character bookings.
 - **Ideas as index cards** — one click to put a thought on the desk; click any note to open a larger detail card for full reading, reactions, pinning, editing or removal.
 - **To-dos as index cards** — every card is a separate paper tile; each line has its own status icon, tap it to cycle Not started / In progress / Done. Drag order is local to you; finished lines can be hidden into a shared hidden list (`⟦DW-HIDE/1⟧`) that syncs through the wall, and deletes can be undone within 10 seconds.
-- **Anonymous mailbox** — opinions are posted without an author; the server does not store who wrote them. Open a letter to delete it (team moderation; still no author stored).
+- **Anonymous mailbox** — opinions are posted without an author; the server does not store who wrote them. Click a letter to open its detail sheet, then like or delete it (team moderation; still no author stored).
 - **Real-time team pulse** — presence, activity bars and a hand-drawn weekly rhythm.
 - **Morning paper** — a broadsheet view for stand-ups, refreshed daily.
 - **HUM visual system** — cream paper with grain and fibre, torn edges, Chillax rounded type, card-stock controls; pear for actions, blue for links, one coral moment, mint for growth. Chillax 500/600 (Fontshare) is embedded; no external font requests.

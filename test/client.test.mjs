@@ -163,6 +163,15 @@ test('输入：三类内容上限统一 2000，并在合成器/编辑器显示�
   assert.ok(SOURCE.includes('.dw-counter'), '字数计数必须有样式');
 });
 
+test('匿名信：点击打开详情弹窗，点赞使用纸片拇指 icon，无展开箭头', () => {
+  assert.ok(SOURCE.includes('function EchoDetailSheet'), '匿名信必须有独立详情弹窗');
+  assert.ok(SOURCE.includes('dw-card--letter'), '匿名信详情必须有弹窗样式');
+  assert.ok(SOURCE.includes('function ThumbIcon'), '点赞必须使用自绘 thumb icon');
+  assert.ok(SOURCE.includes('dw-echo-detail__text'), '弹窗必须完整展示信件');
+  assert.ok(SOURCE.includes("echoSecond: '点赞'"), '点赞文案必须改成点赞');
+  assert.ok(!SOURCE.includes("title: open ? t('fold') : t('read')"), '不能保留旧的展开/收起按钮');
+});
+
 test('产物纯净：无 import、无 Node/平台包、无外链请求', () => {
   assert.ok(!/^\s*import\s/m.test(SOURCE), '浏览器 bundle 不能有 import 语句');
   assert.ok(!/require\(['"](?!react['"])/.test(SOURCE), '不能 require 平台包之外的模块');
