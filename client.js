@@ -20,7 +20,7 @@ window.__ModuleLoader__.load({
     const API = '/api/ding-wall';
     const MEMBER_KEY = 'ding-wall.member';
     const CLIENT_ID = `dw-${Math.random().toString(36).slice(2, 10)}`;
-    const EMOJIS = ['🦊', '🐻', '🐼', '🐸', '🦉', '🐙', '🦁', '🐧', '🐳', '🦋', '🌻', '🍄'];
+    const EMOJIS = ['🦊', '🐻', '🐼', '🐸', '🦉', '🐙', '🦁', '🐧', '🐳', '🦋', '🌻', '🍄', '🐯', '🐨', '🐹', '🐰', '🐷', '🐮', '🐵', '🐔', '🐣', '🦄', '🦓', '🦒', '🦔', '🦦', '🦥', '🦩', '🦚', '🦜', '🐢', '🦖', '🍉', '🍓', '🍑', '🥑', '🥕', '🍞', '🧀', '🍕', '🍩', '🧁', '🌵', '🌴', '🌊', '🌈', '🌟', '🌙', '🍀', '🌸', '🎈', '🎨', '🎸', '🚀', '🛸', '🧩', '🔮', '😎', '🥳', '🤓', '👻', '🤖'];
 
     /* ------------------------------------------------------------ 文案 */
     const ZH = {
@@ -5939,6 +5939,12 @@ window.__ModuleLoader__.load({
   transform: none !important;
 }
 
+
+/* 62 个头像：卡片内自然换行；小窗口由卡片滚动承接 */
+.dw-card--identity { overflow-y: auto; }
+.dw-card--identity .dw-emoji-grid { gap: 7px; padding: 2px 2px 4px 0; }
+.dw-card--identity .dw-emoji { font-size: 24px; }
+
 `;
 
 
@@ -7758,7 +7764,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dw-scrim', onClick: canClose ? onClose : undefined, 'aria-hidden': 'true' }),
         h(
           'div',
-          { className: 'dw-card dw-in', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dw-identity-title' },
+          { className: 'dw-card dw-card--identity dw-in', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dw-identity-title' },
           h(
             'div',
             { className: 'dw-card__head' },

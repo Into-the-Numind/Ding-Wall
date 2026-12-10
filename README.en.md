@@ -57,6 +57,7 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 
 ## Features
 
+- **Avatars** — 50 new playful faces (animals, food, nature, objects and expressions) join the original 12 for 62 choices; the identity card scrolls on short windows.
 - **Booking calendar** — a Monday-first month grid under the mailbox, with conflict warnings, 30-minute time dropdowns and 2,000-character bookings.
 - **Ideas as index cards** — one click to put a thought on the desk; click any note to open a larger detail card for full reading, reactions, pinning, editing or removal.
 - **To-dos as index cards** — every card is a separate paper tile; each line has its own status icon, tap it to cycle Not started / In progress / Done. Drag order is local to you; finished lines can be hidden into a shared hidden list (`⟦DW-HIDE/1⟧`) that syncs through the wall, and deletes can be undone within 10 seconds.

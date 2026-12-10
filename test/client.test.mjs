@@ -178,6 +178,14 @@ test('待办右键菜单：跟随鼠标点击点出现', () => {
   assert.ok(SOURCE.includes("style: { left: `${menu.x}px`, top: `${menu.y}px` }"), '菜单必须用点击坐标定位');
 });
 
+test('头像：共 62 个可达选择，且不重复', () => {
+  const line = SOURCE.match(/const EMOJIS = \[([^\]]+)\];/);
+  assert.ok(line, '必须定义 EMOJIS');
+  const faces = [...line[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
+  assert.equal(faces.length, 62, '头像应为 12 个原有 + 50 个新增');
+  assert.equal(new Set(faces).size, 62, '头像不能重复');
+});
+
 test('产物纯净：无 import、无 Node/平台包、无外链请求', () => {
   assert.ok(!/^\s*import\s/m.test(SOURCE), '浏览器 bundle 不能有 import 语句');
   assert.ok(!/require\(['"](?!react['"])/.test(SOURCE), '不能 require 平台包之外的模块');
