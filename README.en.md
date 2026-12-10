@@ -1,8 +1,8 @@
 # Ding Wall · 钉一钉
 
-**A warm-grey desk wall for small teams — as a DeepSeek Harness panel plugin.**
+**A cut-paper shared wall for small teams — as a DeepSeek Harness panel plugin.**
 
-Three cotton-paper objects on a felt desk: notes, a ruled to-do sheet and an envelope. Letterpress controls, one ink board, and coral reserved for what is settled. Ideas, to-dos and anonymous notes share the same desk, synced in real time.
+Cream paper, visible fibre and torn edges; Chillax rounded type and pressed card-stock controls. Pear for actions, blue for links, one coral moment, mint for growth. Ideas, to-dos, anonymous notes and bookings share the same workbench, synced in real time.
 
 The plugin connects to the team wall by default: enter the team access code once on first open. You can switch back to a local-only wall if you prefer.
 
@@ -50,9 +50,6 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 | --- | --- |
 | ![Narrow panel](screenshots/panel-narrow.png) | ![Team pulse](screenshots/team-pulse.png) |
 
-| Connect to the team wall |
-| --- |
-| ![Connect gate](screenshots/connect.png) |
 
 ## Features
 
@@ -62,7 +59,7 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 - **Anonymous mailbox** — opinions are posted without an author; the server does not store who wrote them. Open a letter to delete it (team moderation; still no author stored).
 - **Real-time team pulse** — presence, activity bars and a hand-drawn weekly rhythm.
 - **Morning paper** — a broadsheet view for stand-ups, refreshed daily.
-- **Coral visual system** — felt desk, cotton stationery, letterpress controls, an ink board, and coral spent only on settled states. General Sans (Fontshare) and Geist Mono (OFL) Latin subsets are embedded; no external font requests.
+- **HUM visual system** — cream paper with grain and fibre, torn edges, Chillax rounded type, card-stock controls; pear for actions, blue for links, one coral moment, mint for growth. Chillax 500/600 (Fontshare) is embedded; no external font requests.
 - **Bookings share the wall data** — they are stored as `⟦DW-BOOK/1⟧`-tagged records and filtered out of the ideas board; the shared wall service needs no changes. The web version does not show the calendar yet, but filters the tagged records so they never appear as raw notes.
 - **Draggable top bar** — in the desktop app, hold the empty part of the plugin header to move the window; header controls stay clickable.
 - **2,000-character limit** — ideas, to-dos and anonymous notes all allow 2,000 characters, with a live counter in the composer and both editors.
