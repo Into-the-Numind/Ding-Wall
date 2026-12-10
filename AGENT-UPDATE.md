@@ -38,6 +38,7 @@ https://github.com/Into-the-Numind/Ding-Wall
 
 3. 如果当前是 zip / 复制目录，里面没有 .git
    - 先把旧目录完整复制或移动成旁边的备份：<目录>.backup-<时间戳>
+   - 如果旧路径是软链接，先解析真实目录；移动/替换真实目录，保留软链接路径不变。
    - 然后用同一个真实路径 clone：
      git clone https://github.com/Into-the-Numind/Ding-Wall.git <旧目录的真实路径>
    - 保持 DSH profile 原来的注册路径不变，避免出现两份插件。
@@ -51,7 +52,7 @@ https://github.com/Into-the-Numind/Ding-Wall
 5. 确认最终安装满足一键更新条件
    - <安装目录>/.git 存在；
    - git branch --show-current 是 main；
-   - git remote get-url origin 指向 https://github.com/Into-the-Numind/Ding-Wall.git；
+   - git remote get-url origin 指向 https://github.com/Into-the-Numind/Ding-Wall.git；如果指向 fork/旧仓库，改成这个官方地址；
    - git status --porcelain 为空；
    - package.json 的 version 不低于 0.6.4（或当前 origin/main 最新版本）；
    - DSH profile 的插件注册确实指向这个 git 目录，不能还指向旧的 zip 目录。
