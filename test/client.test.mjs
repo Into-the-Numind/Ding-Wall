@@ -214,6 +214,20 @@ test('编辑模式：灵感与待办的编辑框默认高度为 228px（三倍�
   assert.match(rule[0], /min-height:\s*228px/, '编辑框高度必须是原来 76px 的三倍');
 });
 
+test('待办矩阵按成员独立：成员名片切换，默认自己，别人的板只读添加', () => {
+  for (const token of ['dw-people', 'dw-person', 'selectedAuthorId', 'selectedTodos', 'selectMember', 'matrixPeerHint', 'isOwnBoard']) {
+    assert.ok(SOURCE.includes(token), `缺少成员矩阵实现 ${token}`);
+  }
+  assert.ok(SOURCE.includes('todo.authorId === selectedAuthorId'), '矩阵内容必须按所选成员过滤');
+  assert.ok(SOURCE.includes("{ key: selectedAuthorId, className: 'dw-matrix'"), '切换成员时重置矩阵内部滚动');
+  assert.ok(SOURCE.includes('isOwnBoard\n              ? h('), '只有自己的矩阵显示添加按钮');
+  const dict = applyPlugin().dictionaries['dsh-ding-wall'];
+  for (const key of ['matrixPeople', 'matrixMine', 'matrixPeerHint']) {
+    assert.equal(typeof dict.zh[key], 'string', 'zh.' + key);
+    assert.equal(typeof dict.en[key], 'string', 'en.' + key);
+  }
+});
+
 test('产物纯净：无 import、无 Node/平台包、无外链请求', () => {
   assert.ok(!/^\s*import\s/m.test(SOURCE), '浏览器 bundle 不能有 import 语句');
   assert.ok(!/require\(['"](?!react['"])/.test(SOURCE), '不能 require 平台包之外的模块');

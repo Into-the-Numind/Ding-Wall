@@ -68,6 +68,9 @@ window.__ModuleLoader__.load({
       addHere: '在此象限添加待办',
       matrixHint: '拖动卡片到别的象限，调整紧急 / 重要程度；点编辑也能改。',
       matrixLabel: '待办象限矩阵',
+      matrixPeople: '选择成员',
+      matrixMine: '我',
+      matrixPeerHint: '正在看 {name} 的矩阵；只有本人能在自己的矩阵里添加待办。',
       echoHint: '不方便当面说的，投进来。不记名字。',
       pulseHint: '墙上发生了什么，这里会知道。',
       drawIdea: '抽一张灵感',
@@ -291,6 +294,9 @@ window.__ModuleLoader__.load({
       addHere: 'Add a to-do in this quadrant',
       matrixHint: 'Drag a card to another quadrant to change urgency / importance, or use Edit.',
       matrixLabel: 'To-do urgency and importance matrix',
+      matrixPeople: 'Choose a member',
+      matrixMine: 'Me',
+      matrixPeerHint: 'Viewing {name}’s matrix. Only they can add to their own board.',
       echoHint: 'Say what is hard to say. No names.',
       pulseHint: 'What happened on the wall, at a glance.',
       drawIdea: 'Draw one',
@@ -6309,6 +6315,59 @@ window.__ModuleLoader__.load({
   .dw-matrix__axis-y .dw-matrix__axis-name { font-size: 9.5px; }
 }
 
+
+/* 待办：每个成员一张独立矩阵，顶部成员名片切换 */
+.dw-people {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 0 14px;
+  padding: 1px 2px 4px;
+}
+.dw-person {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 7px 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--dw-card);
+  background-image: var(--dw-hum-grain);
+  color: var(--dw-ink-soft);
+  font-family: var(--dw-font-body);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: inset 0 0 0 1px var(--dw-rule), 0 3px 0 var(--dw-edge);
+  cursor: pointer;
+  transition: translate 0.12s var(--dw-ease), box-shadow 0.12s var(--dw-ease), background-color 0.12s var(--dw-ease);
+}
+.dw-person:hover { translate: 0 -1px; }
+.dw-person:active { translate: 0 2px; box-shadow: inset 0 0 0 1px var(--dw-rule), 0 1px 0 var(--dw-edge); }
+.dw-person__face { font-size: 15px; line-height: 1; }
+.dw-person__name { white-space: nowrap; }
+.dw-person__me {
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: var(--dw-red);
+  color: var(--dw-ink);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.dw-person.is-active { background-color: var(--dw-ink); color: var(--dw-card); box-shadow: 0 3px 0 #000; }
+.dw-person.is-active .dw-person__me { background: var(--dw-red); color: var(--dw-ink); }
+.dw-quadrant__empty.is-readonly { cursor: default; }
+.dw-quadrant__empty.is-readonly:hover { background: transparent; color: var(--dw-ink-faint); }
+@media (max-width: 700px) {
+  .dw-people { gap: 6px; margin-bottom: 11px; }
+  .dw-person { min-height: 34px; padding: 0 8px 0 6px; font-size: 12px; }
+  .dw-person__face { font-size: 15px; }
+}
+
 `;
 
 
@@ -6787,6 +6846,7 @@ window.__ModuleLoader__.load({
       const [drag, setDrag] = useState(null);
       const [dropKey, setDropKey] = useState('');
       const [dropQuadrant, setDropQuadrant] = useState('');
+      const [selectedAuthorId, setSelectedAuthorId] = useState(me && me.id ? me.id : '');
       const [prefs, setPrefs] = useState(loadTodoPrefs);
       const [optimisticHidden, setOptimisticHidden] = useState(null);
       const migrated = useRef(false);
@@ -6805,6 +6865,20 @@ window.__ModuleLoader__.load({
       };
 
       const meId = me ? me.id : '';
+      const rawMembers = Array.isArray(data.members) ? data.members : [];
+      const baseMembers = rawMembers.length
+        ? rawMembers
+        : [{ id: meId || '__me', name: me && me.name ? me.name : t('anonymous'), emoji: me && me.emoji ? me.emoji : '◌' }];
+      const knownMemberIds = new Set(baseMembers.map((member) => member.id));
+      const photoTodos = [...new Set(data.todos.map((todo) => todo.authorId).filter((id) => id && !knownMemberIds.has(id)))];
+      const extraMembers = photoTodos.map((id) => {
+        const member = actions.memberOf ? actions.memberOf(id) : null;
+        return { id, name: member ? member.name : actions.nameOf(id), emoji: member ? member.emoji : '◌' };
+      });
+      const allMembers = [...baseMembers, ...extraMembers];
+      const memberList = meId
+        ? allMembers.slice().sort((a, b) => (b.id === meId ? 1 : 0) - (a.id === meId ? 1 : 0))
+        : allMembers;
       const wallEntries = Array.isArray(data.hidden) ? data.hidden : [];
       const entries = optimisticHidden || (data.hideRecord ? wallEntries : seedEntries.current);
       const hiddenSet = new Set(entries.map((entry) => todoLineKey(entry.todoId || '', entry.text || '')));
@@ -6834,6 +6908,27 @@ window.__ModuleLoader__.load({
           document.removeEventListener('scroll', close, true);
         };
       }, [menu]);
+
+      useEffect(() => {
+        if (meId) setSelectedAuthorId(meId);
+      }, [meId]);
+
+      useEffect(() => {
+        if (memberList.some((member) => member.id === selectedAuthorId)) return;
+        setSelectedAuthorId(meId || (memberList[0] ? memberList[0].id : ''));
+      }, [memberList, selectedAuthorId, meId]);
+
+      function selectMember(memberId) {
+        setSelectedAuthorId(memberId);
+        setEditingId(null);
+        setDraft('');
+        setArmed(null);
+        setOpenHidden('');
+        setMenu(null);
+        setDrag(null);
+        setDropKey('');
+        setDropQuadrant('');
+      }
 
       function cacheHiddenToLocal(next) {
         saveTodoPrefs({ ...prefs, hiddenLines: next.map((entry) => todoLineKey(entry.todoId, entry.text)) });
@@ -6902,6 +6997,9 @@ window.__ModuleLoader__.load({
         if (indexB !== -1) return 1;
         return Date.parse(b.createdAt) - Date.parse(a.createdAt);
       });
+      const selectedMember = memberList.find((member) => member.id === selectedAuthorId) || memberList[0] || null;
+      const isOwnBoard = Boolean(meId && selectedAuthorId === meId);
+      const selectedTodos = orderedTodos.filter((todo) => todo.authorId === selectedAuthorId);
 
       /* ---------------- 拖动：卡片（只拖自己的）与卡内行 ---------------- */
 
@@ -6977,7 +7075,7 @@ window.__ModuleLoader__.load({
         const sourceTodo = data.todos.find((item) => item.id === source.id);
         if (!sourceTodo || quadrantOfTodo(sourceTodo) === quadrant) return;
         const next = orderedTodos.map((item) => item.id).filter((id) => id !== source.id);
-        const firstInQuadrant = orderedTodos.find((item) => quadrantOfTodo(item) === quadrant);
+        const firstInQuadrant = selectedTodos.find((item) => quadrantOfTodo(item) === quadrant);
         const index = firstInQuadrant ? next.indexOf(firstInQuadrant.id) : -1;
         if (index >= 0) next.splice(index, 0, source.id);
         else next.push(source.id);
@@ -7255,7 +7353,7 @@ window.__ModuleLoader__.load({
       }
 
       function renderQuadrant(quad) {
-        const items = orderedTodos.filter((todo) => quadrantOfTodo(todo) === quad.id);
+        const items = selectedTodos.filter((todo) => quadrantOfTodo(todo) === quad.id);
         return h(
           'div',
           {
@@ -7277,17 +7375,19 @@ window.__ModuleLoader__.load({
               h('h3', { className: 'dw-quadrant__title' }, t(quad.labelKey)),
             ),
             h('span', { className: 'dw-quadrant__count' }, String(items.length)),
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'dw-quadrant__add',
-                onClick: () => onCompose('todo', quad.id),
-                title: t('addHere'),
-                'aria-label': `${t('addHere')} · ${t(quad.labelKey)}`,
-              },
-              '＋',
-            ),
+            isOwnBoard
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'dw-quadrant__add',
+                    onClick: () => onCompose('todo', quad.id),
+                    title: t('addHere'),
+                    'aria-label': `${t('addHere')} · ${t(quad.labelKey)}`,
+                  },
+                  '＋',
+                )
+              : null,
           ),
           h(
             'div',
@@ -7299,17 +7399,23 @@ window.__ModuleLoader__.load({
             },
             items.length > 0
               ? items.map(renderCard)
-              : h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'dw-quadrant__empty',
-                    onClick: () => onCompose('todo', quad.id),
-                  },
-                  h('span', { className: 'dw-quadrant__empty-plus', 'aria-hidden': 'true' }, '＋'),
-                  h('strong', null, t('matrixEmpty')),
-                  h('small', null, t('matrixAddHere')),
-                ),
+              : isOwnBoard
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dw-quadrant__empty',
+                      onClick: () => onCompose('todo', quad.id),
+                    },
+                    h('span', { className: 'dw-quadrant__empty-plus', 'aria-hidden': 'true' }, '＋'),
+                    h('strong', null, t('matrixEmpty')),
+                    h('small', null, t('matrixAddHere')),
+                  )
+                : h(
+                    'div',
+                    { className: 'dw-quadrant__empty is-readonly' },
+                    h('strong', null, t('matrixEmpty')),
+                  ),
           ),
         );
       }
@@ -7321,17 +7427,43 @@ window.__ModuleLoader__.load({
         { className: 'dw-section dw-section--todos dw-in' },
         h(SectionHead, {
           title: t('todos'),
-          tools: [
-            h(
-              'button',
-              { key: 'add', type: 'button', className: 'dw-btn dw-btn--small', onClick: () => onCompose('todo') },
-              `＋ ${t('addTodo')}`,
-            ),
-          ],
+          tools: isOwnBoard
+            ? [
+                h(
+                  'button',
+                  { key: 'add', type: 'button', className: 'dw-btn dw-btn--small', onClick: () => onCompose('todo') },
+                  `＋ ${t('addTodo')}`,
+                ),
+              ]
+            : [],
         }),
         h(
           'div',
-          { className: 'dw-matrix', role: 'group', 'aria-label': t('matrixLabel') },
+          { className: 'dw-people', role: 'tablist', 'aria-label': t('matrixPeople') },
+          memberList.map((member) => {
+            const active = member.id === selectedAuthorId;
+            const mine = Boolean(meId && member.id === meId);
+            const count = data.todos.filter((todo) => todo.authorId === member.id).length;
+            return h(
+              'button',
+              {
+                key: member.id,
+                type: 'button',
+                role: 'tab',
+                'aria-selected': active,
+                title: `${member.name || t('anonymous')} · ${count} ${t('todos')}`,
+                className: cx('dw-person', active && 'is-active', mine && 'is-mine'),
+                onClick: () => selectMember(member.id),
+              },
+              h('span', { className: 'dw-person__face', 'aria-hidden': 'true' }, member.emoji || '◌'),
+              h('span', { className: 'dw-person__name' }, member.name || t('anonymous')),
+              mine ? h('span', { className: 'dw-person__me' }, t('matrixMine')) : null,
+            );
+          }),
+        ),
+        h(
+          'div',
+          { key: selectedAuthorId, className: 'dw-matrix', role: 'group', 'aria-label': t('matrixLabel') },
           h(
             'div',
             { className: 'dw-matrix__axis-y', 'aria-hidden': 'true' },
@@ -7349,7 +7481,13 @@ window.__ModuleLoader__.load({
               h('span', null, `${t('matrixUrgent')} →`),
             ),
             h('div', { className: 'dw-matrix__grid' }, TODO_QUADRANTS.map(renderQuadrant)),
-            h('p', { className: 'dw-matrix__hint' }, t('matrixHint')),
+            h(
+              'p',
+              { className: 'dw-matrix__hint' },
+              isOwnBoard
+                ? t('matrixHint')
+                : t('matrixPeerHint').replace('{name}', selectedMember ? selectedMember.name || '' : ''),
+            ),
           ),
         ),
         menuTodo

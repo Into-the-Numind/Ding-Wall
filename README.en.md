@@ -46,9 +46,13 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 | --- | --- |
 | ![Idea edit](screenshots/edit-idea.png) | ![To-do edit](screenshots/edit-todo.png) |
 
-| To-do urgency × importance matrix | Adding in a quadrant |
+| My to-do matrix | Another member's matrix |
 | --- | --- |
-| ![To-do matrix](screenshots/todo-matrix.png) | ![Quadrant picker](screenshots/todo-quadrant-composer.png) |
+| ![To-do matrix](screenshots/todo-matrix.png) | ![Member matrix](screenshots/todo-matrix-person.png) |
+
+| Adding in a quadrant |
+| --- |
+| ![Quadrant picker](screenshots/todo-quadrant-composer.png) |
 
 | Team pulse | Booking calendar |
 | --- | --- |
@@ -68,7 +72,7 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 - **Avatars** — 50 new playful faces (animals, food, nature, objects and expressions) join the original 12 for 62 choices; the identity card scrolls on short windows.
 - **Booking calendar** — a Monday-first month grid under the mailbox, with conflict warnings, 30-minute time dropdowns and 2,000-character bookings.
 - **Ideas as index cards** — one click to put a thought on the desk; click any note to open a larger detail card for full reading, reactions, pinning, editing or removal.
-- **To-do matrix** — urgency on the horizontal axis and importance on the vertical, in four independently scrolling quadrants. Each quadrant has its own ＋ to add a to-do there; the composer and edit mode also let you pick a quadrant, and cards can be dragged between quadrants. Per-line status, right-click hiding, undo and the shared hidden list all remain.
+- **To-do matrix** — urgency on the horizontal axis and importance on the vertical. **Every member has their own independent matrix**, switched with member cards at the top (yours opens by default with a Me badge). The four quadrants scroll independently; on your own matrix each quadrant has its own ＋ to add a to-do there, and the composer and edit mode also let you pick a quadrant. Cards can be dragged between quadrants. Per-line status, right-click hiding, undo and the shared hidden list all remain; on someone else's matrix you can browse, while add controls are tucked away.
 - **To-dos as index cards** — every card is a separate paper tile; each line has its own status icon, tap it to cycle Not started / In progress / Done. Drag order is local to you; finished lines can be hidden into a shared hidden list (`⟦DW-HIDE/1⟧`) that syncs through the wall, and deletes can be undone within 10 seconds.
 - **Anonymous mailbox** — opinions are posted without an author; the server does not store who wrote them. Click a letter to open its detail sheet, then like or delete it (team moderation; still no author stored).
 - **Real-time team pulse** — presence, activity bars and a hand-drawn weekly rhythm.
