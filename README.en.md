@@ -2,7 +2,7 @@
 
 **A cut-paper shared wall for small teams — as a DeepSeek Harness panel plugin.**
 
-Cream paper, visible fibre and torn edges; Chillax rounded type and pressed card-stock controls. Pear for actions, blue for links, one coral moment, mint for growth. Ideas, to-dos, anonymous notes and bookings share the same workbench, synced in real time.
+The page is now two rows: the to-do matrix (wide) beside the booking calendar (narrow), then ideas and the anonymous mailbox split exactly in half; team pulse runs full-width below. Cream paper, visible fibre and torn edges; Chillax rounded type and pressed card-stock controls. Pear for actions, blue for links, one coral moment, mint for growth. Ideas, to-dos, anonymous notes and bookings share the same workbench, synced in real time.
 
 The plugin connects to the team wall by default: enter the team access code once on first open. You can switch back to a local-only wall if you prefer.
 
@@ -30,9 +30,13 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 
 ## Screenshots
 
-| Wall | Morning paper |
+| Wall: to-dos + booking calendar in row 1 | Row 2: ideas + anonymous mailbox in equal halves |
 | --- | --- |
-| ![Wall](screenshots/panel-wide.png) | ![Morning paper](screenshots/morning-mode.png) |
+| ![Wall](screenshots/panel-wide.png) | ![Row 2](screenshots/ideas-echo-row.png) |
+
+| Morning paper |
+| --- |
+| ![Morning paper](screenshots/morning-mode.png) |
 
 | Composer | Claim a card |
 | --- | --- |

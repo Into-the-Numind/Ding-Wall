@@ -6368,6 +6368,48 @@ window.__ModuleLoader__.load({
   .dw-person__face { font-size: 15px; }
 }
 
+
+/* 新版整体布局：第一行待办(宽) + 预订日历(窄)，第二行灵感 = 匿名信箱，第三行团队脉搏 */
+.dw-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  grid-template-columns: none;
+  grid-template-areas: none;
+  gap: 26px;
+}
+.dw-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; align-items: start; min-width: 0; }
+.dw-row--top { grid-template-columns: minmax(0, 1fr); }
+.dw-row--bottom { grid-template-columns: minmax(0, 1fr); }
+.dw-row > .dw-section { grid-area: auto; min-width: 0; }
+.dw-section--ideas, .dw-section--todos, .dw-section--echo, .dw-section--pulse, .dw-section--calendar { grid-area: auto; }
+
+@container (min-width: 900px) {
+  .dw-row--top { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); }
+  .dw-row--bottom { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@container (min-width: 1060px) {
+  .dw-row--top { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); }
+  .dw-row--bottom { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  /* 第二行两个大区块恢复宽度后：灵感 2 栏、信箱 2 栏，标题与工具同一行 */
+  .dw-section--ideas .dw-notes { columns: 2; column-gap: 18px; }
+  .dw-section--echo .dw-letters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .dw-section--ideas .dw-section__head,
+  .dw-section--echo .dw-section__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+  }
+  .dw-section--ideas .dw-tools,
+  .dw-section--echo .dw-tools { flex: 0 1 auto; justify-content: flex-end; }
+}
+@container (max-width: 899px) {
+  .dw-grid { gap: 22px; }
+  .dw-row { gap: 22px; }
+}
+
 `;
 
 
@@ -9575,27 +9617,27 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { className: 'dw-grid' },
-                  h(IdeasSection, {
-                    data: view,
-                    t,
-                    lang,
-                    me,
-                    actions,
-                    onCompose: openComposer,
-                    onDemo: seedDemo,
-                  }),
-                  h(TodosSection, { data: view, t, lang, me, actions, onCompose: openComposer }),
                   h(
                     'div',
-                    { className: 'dw-rail' },
-                    h(
-                      'div',
-                      { className: 'dw-stack dw-stack--echo' },
-                      h(EchoSection, { data: view, t, lang, actions, onCompose: openComposer }),
-                      h(CalendarSection, { data: view, t, lang, me, actions }),
-                    ),
-                    h(PulseSection, { data: view, t, lang, me, online }),
+                    { className: 'dw-row dw-row--top' },
+                    h(TodosSection, { data: view, t, lang, me, actions, onCompose: openComposer }),
+                    h(CalendarSection, { data: view, t, lang, me, actions }),
                   ),
+                  h(
+                    'div',
+                    { className: 'dw-row dw-row--bottom' },
+                    h(IdeasSection, {
+                      data: view,
+                      t,
+                      lang,
+                      me,
+                      actions,
+                      onCompose: openComposer,
+                      onDemo: seedDemo,
+                    }),
+                    h(EchoSection, { data: view, t, lang, actions, onCompose: openComposer }),
+                  ),
+                  h(PulseSection, { data: view, t, lang, me, online }),
                 ),
                 h(
                   'div',

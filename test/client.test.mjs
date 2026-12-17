@@ -342,11 +342,7 @@ test('月历排布：周一在左，42 格，跨月补齐', () => {
   }
 });
 
-test('日历界面：方块挂在信箱之后、心律之前，格子里只放时间段', () => {
-  const echoAt = SOURCE.indexOf('function EchoSection');
-  const calAt = SOURCE.indexOf('function CalendarSection');
-  const pulseAt = SOURCE.indexOf('function PulseSection');
-  assert.ok(echoAt > 0 && calAt > echoAt && pulseAt > calAt, '日历区块必须排在匿名信箱和团队心律之间');
+test('日历界面：日历方块、星期行与时间段格完整', () => {
   assert.ok(SOURCE.includes("className: 'dw-cal'"), '必须有日历方框');
   assert.ok(SOURCE.includes('dw-cal__chip'), '格子里必须显示时间段');
   assert.ok(SOURCE.includes('dw-cal__week'), '必须有星期行');
@@ -360,6 +356,22 @@ test('日历界面：方块挂在信箱之后、心律之前，格子里只放�
     assert.equal(typeof dict.zh[key], 'string', 'zh.' + key);
     assert.equal(typeof dict.en[key], 'string', 'en.' + key);
   }
+});
+
+test('页面布局：第一行待办（宽）+ 预订日历（窄），第二行灵感与匿名信箱完全平分', () => {
+  const topAt = SOURCE.indexOf("className: 'dw-row dw-row--top'");
+  const bottomAt = SOURCE.indexOf("className: 'dw-row dw-row--bottom'");
+  const pulseAt = SOURCE.indexOf('h(PulseSection, { data: view', bottomAt);
+  assert.ok(topAt > 0 && bottomAt > topAt && pulseAt > bottomAt, '面板顺序必须是第一行 → 第二行 → 团队脉搏');
+  const topBlock = SOURCE.slice(topAt, bottomAt);
+  assert.match(topBlock, /h\(TodosSection[\s\S]*h\(CalendarSection/, '第一行必须先是待办矩阵、再是预订日历');
+  const bottomBlock = SOURCE.slice(bottomAt, pulseAt);
+  assert.match(bottomBlock, /h\(IdeasSection[\s\S]*h\(EchoSection/, '第二行必须是灵感与匿名信箱');
+  assert.ok(!SOURCE.includes("className: 'dw-rail'"), '旧的三栏 rail 必须移除');
+  assert.match(SOURCE, /\.dw-row--top \{ grid-template-columns: minmax\(0, 2fr\) minmax\(260px, 1fr\); \}/, '待办应约为日历两倍宽，日历保留合适最小宽度');
+  assert.match(SOURCE, /\.dw-row--top \{ grid-template-columns: minmax\(0, 2fr\) minmax\(300px, 1fr\); \}/, '宽屏时日历最小宽度要合适');
+  const equalRule = SOURCE.match(/\.dw-row--bottom \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\); \}/g);
+  assert.ok(equalRule && equalRule.length >= 2, '第二行两栏必须完全平分（普通和宽屏断点）');
 });
 
 test('时间下拉：30 分钟一档，开始到 23:00、结束到 23:30，怎么选都还有合法的结束时间', () => {
