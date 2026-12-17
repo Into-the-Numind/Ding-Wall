@@ -199,6 +199,28 @@ test('本地模式：成员、想法、待办、匿名意见完整走一遍', as
   });
 });
 
+test('待办象限：默认计划、可改象限、非法值拒绝', async () => {
+  await withLocalPlugin('quadrants', async ({ base }) => {
+    const member = (await (await json(base, `${PREFIX}/members`, { method: 'POST', body: { name: '阿岚', emoji: '🦉' } })).json()).member;
+    const headers = { 'x-member-id': member.id };
+    const defaultTodo = (await (await json(base, `${PREFIX}/todos`, { method: 'POST', body: { text: '默认待办' }, headers })).json()).todo;
+    assert.equal(defaultTodo.quadrant, 'plan', '没写象限时默认重要不紧急');
+
+    const quickTodo = (await (await json(base, `${PREFIX}/todos`, { method: 'POST', body: { text: '顺手做', quadrant: 'quick' }, headers })).json()).todo;
+    assert.equal(quickTodo.quadrant, 'quick');
+
+    const moved = await json(base, `${PREFIX}/todos/${defaultTodo.id}`, { method: 'PATCH', body: { quadrant: 'do' }, headers });
+    const movedTodo = (await moved.json()).todo;
+    assert.equal(movedTodo.quadrant, 'do');
+    assert.equal(movedTodo.text, '默认待办');
+
+    const invalid = await json(base, `${PREFIX}/todos/${defaultTodo.id}`, { method: 'PATCH', body: { quadrant: 'someday' }, headers });
+    assert.equal(invalid.status, 400);
+    const state = await (await json(base, `${PREFIX}/state`)).json();
+    assert.deepEqual(state.todos.map((todo) => todo.quadrant).sort(), ['do', 'quick']);
+  });
+});
+
 test('本地模式：SSE 首帧 hello + presence', async () => {
   await withLocalPlugin('sse', async ({ base }) => {
     const membersResponse = await json(base, `${PREFIX}/members`, { method: 'POST', body: { name: '阿岚', emoji: '🦉' } });

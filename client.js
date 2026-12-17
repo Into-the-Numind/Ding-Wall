@@ -22,6 +22,18 @@ window.__ModuleLoader__.load({
     const CLIENT_ID = `dw-${Math.random().toString(36).slice(2, 10)}`;
     const EMOJIS = ['🦊', '🐻', '🐼', '🐸', '🦉', '🐙', '🦁', '🐧', '🐳', '🦋', '🌻', '🍄', '🐯', '🐨', '🐹', '🐰', '🐷', '🐮', '🐵', '🐔', '🐣', '🦄', '🦓', '🦒', '🦔', '🦦', '🦥', '🦩', '🦚', '🦜', '🐢', '🦖', '🍉', '🍓', '🍑', '🥑', '🥕', '🍞', '🧀', '🍕', '🍩', '🧁', '🌵', '🌴', '🌊', '🌈', '🌟', '🌙', '🍀', '🌸', '🎈', '🎨', '🎸', '🚀', '🛸', '🧩', '🔮', '😎', '🥳', '🤓', '👻', '🤖'];
 
+    // 待办矩阵：从左到右是不紧急 → 紧急，从上到下是重要 → 不重要。
+    const TODO_QUADRANTS = [
+      { id: 'plan', labelKey: 'quadPlan', hintKey: 'quadPlanHint' },
+      { id: 'do', labelKey: 'quadDo', hintKey: 'quadDoHint' },
+      { id: 'later', labelKey: 'quadLater', hintKey: 'quadLaterHint' },
+      { id: 'quick', labelKey: 'quadQuick', hintKey: 'quadQuickHint' },
+    ];
+    function quadrantOfTodo(todo) {
+      const id = todo && todo.quadrant;
+      return TODO_QUADRANTS.some((item) => item.id === id) ? id : 'plan';
+    }
+
     /* ------------------------------------------------------------ 文案 */
     const ZH = {
       sidebarLabel: '钉一钉',
@@ -37,7 +49,25 @@ window.__ModuleLoader__.load({
       echo: '匿名信箱',
       pulse: '团队',
       ideasHint: '随手一贴，先记下来。',
-      todosHint: '点每行左侧的圆点图标，切换这一行的状态。',
+      todosHint: '拖到别的象限，就能调整紧急和重要程度；每一格都可以独立滚动。',
+      matrixUrgency: '紧急程度',
+      matrixImportance: '重要性',
+      matrixNotUrgent: '不紧急',
+      matrixUrgent: '紧急',
+      quadPlan: '计划做',
+      quadPlanHint: '重要 · 不紧急',
+      quadDo: '马上做',
+      quadDoHint: '重要 · 紧急',
+      quadLater: '以后再说',
+      quadLaterHint: '不重要 · 不紧急',
+      quadQuick: '抽空做',
+      quadQuickHint: '不重要 · 紧急',
+      quadrantLabel: '放在哪个象限？',
+      matrixEmpty: '这个象限还空着',
+      matrixAddHere: '点这里加一张待办',
+      addHere: '在此象限添加待办',
+      matrixHint: '拖动卡片到别的象限，调整紧急 / 重要程度；点编辑也能改。',
+      matrixLabel: '待办象限矩阵',
       echoHint: '不方便当面说的，投进来。不记名字。',
       pulseHint: '墙上发生了什么，这里会知道。',
       drawIdea: '抽一张灵感',
@@ -53,7 +83,7 @@ window.__ModuleLoader__.load({
       backToTodos: '返回待办',
       hiddenEmpty: '隐藏列表还是空的',
       allHidden: '都收起来了，点上面的「隐藏列表」可以翻看',
-      dragHint: '拖动调整顺序',
+      dragHint: '拖动调整顺序或换象限',
       drawLetter: '拆一封',
       writeLetter: '投一封信',
       fire: '有戏',
@@ -242,7 +272,25 @@ window.__ModuleLoader__.load({
       echo: 'Anonymous box',
       pulse: 'Team',
       ideasHint: 'Pin it first, polish later.',
-      todosHint: 'Click the circle at the start of a line to change that line’s status.',
+      todosHint: 'Drag a card to another quadrant to change urgency and importance. Each quadrant scrolls on its own.',
+      matrixUrgency: 'Urgency',
+      matrixImportance: 'Importance',
+      matrixNotUrgent: 'Not urgent',
+      matrixUrgent: 'Urgent',
+      quadPlan: 'Plan',
+      quadPlanHint: 'Important · not urgent',
+      quadDo: 'Do now',
+      quadDoHint: 'Important · urgent',
+      quadLater: 'Later',
+      quadLaterHint: 'Not important · not urgent',
+      quadQuick: 'Quick win',
+      quadQuickHint: 'Not important · urgent',
+      quadrantLabel: 'Which quadrant?',
+      matrixEmpty: 'This quadrant is empty',
+      matrixAddHere: 'Click to add a to-do here',
+      addHere: 'Add a to-do in this quadrant',
+      matrixHint: 'Drag a card to another quadrant to change urgency / importance, or use Edit.',
+      matrixLabel: 'To-do urgency and importance matrix',
       echoHint: 'Say what is hard to say. No names.',
       pulseHint: 'What happened on the wall, at a glance.',
       drawIdea: 'Draw one',
@@ -258,7 +306,7 @@ window.__ModuleLoader__.load({
       backToTodos: 'Back to to-dos',
       hiddenEmpty: 'Nothing hidden yet',
       allHidden: 'Everything is tucked away — open Hidden above',
-      dragHint: 'Drag to reorder',
+      dragHint: 'Drag to reorder or change quadrant',
       drawLetter: 'Draw a letter',
       writeLetter: 'Write a letter',
       fire: 'Love it',
@@ -5954,6 +6002,313 @@ window.__ModuleLoader__.load({
 /* 编辑时只保留取消/保存，不再露出旧的「编辑/删除」操作行 */
 .dw-todo:has(.dw-editor) .dw-todo__foot { display: none; }
 
+
+/* ============================================================
+   待办：紧急 × 重要 矩阵（HUM 纸质工作台）
+   ============================================================ */
+.dw-section--todos { position: relative; }
+.dw-matrix {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 0 4px;
+  min-width: 0;
+}
+.dw-matrix__body { min-width: 0; }
+.dw-matrix__axis-y {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding-top: 20px;
+  color: var(--dw-ink-faint);
+  user-select: none;
+}
+.dw-matrix__axis-arrow { font-family: var(--dw-font-body); font-size: 15px; font-weight: 600; line-height: 1; color: var(--dw-ink-soft); }
+.dw-matrix__axis-y .dw-matrix__axis-name {
+  writing-mode: vertical-rl;
+  font-family: var(--dw-font-body);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--dw-ink-soft);
+}
+.dw-matrix__axis-x {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  padding: 0 2px 5px;
+  font-family: var(--dw-font-body);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--dw-ink-faint);
+  user-select: none;
+}
+.dw-matrix__axis-x > span:last-child { text-align: right; }
+.dw-matrix__axis-x .dw-matrix__axis-name { font-size: 11px; font-weight: 600; letter-spacing: 0.14em; color: var(--dw-ink-soft); }
+.dw-matrix__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+.dw-matrix__hint {
+  margin: 9px 2px 0;
+  font-family: var(--dw-font-body);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--dw-ink-faint);
+  text-align: center;
+}
+
+.dw-quadrant {
+  --quad-accent: var(--dw-ink-faint);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 318px;
+  padding: 12px 11px 9px;
+  border-radius: 18px;
+  background-color: var(--dw-paper);
+  background-image: var(--dw-hum-grain), var(--dw-hum-fibre);
+  box-shadow: inset 0 0 0 1px var(--dw-rule), 0 3px 0 var(--dw-edge), 0 9px 18px -15px rgba(18, 22, 28, 0.3);
+  transition: box-shadow 0.14s var(--dw-ease), background-color 0.14s var(--dw-ease);
+}
+.dw-quadrant--do { --quad-accent: var(--dw-red-deep); }
+.dw-quadrant--plan { --quad-accent: var(--dw-mint-deep); }
+.dw-quadrant--quick { --quad-accent: var(--dw-blue); }
+.dw-quadrant--later { --quad-accent: var(--dw-ink-faint); }
+.dw-quadrant.is-drop-target {
+  background-color: #fffdf7;
+  box-shadow: inset 0 0 0 2px var(--dw-blue), 0 4px 0 var(--dw-edge);
+}
+.dw-quadrant__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  flex: none;
+  padding: 0 2px 8px;
+  border-bottom: 1px solid var(--dw-rule);
+  margin-bottom: 7px;
+}
+.dw-quadrant__heading { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dw-quadrant__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--dw-font-body);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--dw-ink-faint);
+  white-space: nowrap;
+}
+.dw-quadrant__dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--quad-accent); }
+.dw-quadrant__title {
+  display: inline;
+  width: fit-content;
+  margin: 0;
+  font-family: var(--dw-font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--dw-ink);
+}
+.dw-quadrant--do .dw-quadrant__title {
+  background: linear-gradient(transparent 57%, var(--dw-red) 57%);
+  padding: 0 2px;
+}
+.dw-quadrant__count {
+  flex: none;
+  min-width: 21px;
+  margin-top: 1px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--dw-paper-deep);
+  color: var(--dw-ink-soft);
+  font-family: var(--dw-font-body);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+}
+.dw-quadrant__add {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  margin-top: -2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--dw-card);
+  background-image: var(--dw-hum-grain);
+  color: var(--dw-ink);
+  font-family: var(--dw-font-body);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1;
+  box-shadow: inset 0 0 0 1px var(--dw-rule), 0 3px 0 var(--dw-edge);
+  cursor: pointer;
+  transition: translate 0.12s var(--dw-ease), box-shadow 0.12s var(--dw-ease), background-color 0.12s var(--dw-ease);
+}
+.dw-quadrant__add:hover { background-color: var(--dw-red); translate: 0 -1px; }
+.dw-quadrant__add:active { translate: 0 2px; box-shadow: inset 0 0 0 1px var(--dw-rule), 0 1px 0 var(--dw-edge); }
+.dw-quadrant__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 4px 4px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dw-edge) transparent;
+}
+.dw-quadrant__scroll::-webkit-scrollbar { width: 7px; }
+.dw-quadrant__scroll::-webkit-scrollbar-thumb { background: var(--dw-edge); border-radius: 99px; }
+.dw-quadrant__empty {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--dw-ink-faint);
+  font-family: var(--dw-font-body);
+  text-align: center;
+  cursor: pointer;
+}
+.dw-quadrant__empty:hover { background: rgba(255, 255, 255, 0.42); color: var(--dw-ink); }
+.dw-quadrant__empty-plus { font-size: 24px; font-weight: 500; line-height: 1; color: var(--quad-accent); }
+.dw-quadrant__empty strong { font-size: 12.5px; font-weight: 600; color: var(--dw-ink-soft); }
+.dw-quadrant__empty small { font-size: 10.5px; font-weight: 500; }
+
+/* 象限里的待办卡：压紧一点，给滚动和轴让位 */
+.dw-quadrant__scroll > .dw-todo { flex: none; }
+.dw-quadrant .dw-todo { padding: 12px 11px 10px; border-radius: 14px; }
+.dw-quadrant .dw-todo__top { gap: 4px; font-size: 11px; }
+.dw-quadrant .dw-todo__text { font-size: 15px; line-height: 1.5; margin: 8px 0; }
+.dw-quadrant .dw-todo__line { gap: 7px; }
+.dw-quadrant .dw-todo__status { width: 24px; height: 24px; font-size: 13px; }
+.dw-quadrant .dw-todo__foot { padding-top: 8px; gap: 4px; flex-wrap: wrap; }
+.dw-quadrant .dw-todo__foot .dw-btn { padding: 0 9px; }
+.dw-quadrant .dw-linkbtn { padding: 2px 3px; }
+.dw-quadrant .dw-todo__hidden-toggle { font-size: 10.5px; padding: 0 7px; }
+.dw-quadrant .dw-todo.is-drop-target { box-shadow: inset 0 0 0 2px var(--dw-blue), 0 3px 0 var(--dw-edge); }
+.dw-quadrant .dw-hidden-list { margin-top: 9px; padding: 9px; }
+.dw-quadrant .dw-hidden-row { padding: 6px 8px; }
+.dw-quadrant .dw-todo__line-text { overflow-wrap: anywhere; }
+.dw-quadrant .dw-quadrant-field { margin-top: 8px; }
+.dw-quadrant .dw-quadrant-field .dw-field__label { font-size: 10.5px; }
+.dw-quadrant .dw-quadrant-picker { gap: 5px; }
+.dw-quadrant .dw-quadrant-pick { min-height: 34px; padding: 0 7px; gap: 5px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--dw-rule), 0 2px 0 var(--dw-edge); }
+.dw-quadrant .dw-quadrant-pick__copy strong { font-size: 11.5px; }
+.dw-quadrant .dw-quadrant-pick__copy small { display: none; }
+.dw-quadrant .dw-quadrant-pick__dot { width: 7px; height: 7px; }
+.dw-quadrant .dw-editor .dw-textarea { min-height: 228px; }
+.dw-quadrant .dw-editor .dw-form-foot { margin-top: 4px; }
+
+/* 合成器 / 编辑器的四象限 picker */
+.dw-quadrant-field { margin-top: 14px; gap: 8px; }
+.dw-quadrant-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.dw-quadrant-pick {
+  --quad-accent: var(--dw-ink-faint);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 7px 11px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--dw-card);
+  background-image: var(--dw-hum-grain);
+  color: var(--dw-ink);
+  font-family: var(--dw-font-body);
+  text-align: left;
+  box-shadow: inset 0 0 0 1px var(--dw-rule), 0 3px 0 var(--dw-edge);
+  cursor: pointer;
+  transition: translate 0.12s var(--dw-ease), box-shadow 0.12s var(--dw-ease);
+}
+.dw-quadrant-pick:hover { translate: 0 -1px; }
+.dw-quadrant-pick:active { translate: 0 2px; box-shadow: inset 0 0 0 1px var(--dw-rule), 0 1px 0 var(--dw-edge); }
+.dw-quadrant-pick--do { --quad-accent: var(--dw-red-deep); }
+.dw-quadrant-pick--plan { --quad-accent: var(--dw-mint-deep); }
+.dw-quadrant-pick--quick { --quad-accent: var(--dw-blue); }
+.dw-quadrant-pick--later { --quad-accent: var(--dw-ink-faint); }
+.dw-quadrant-pick__dot { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--quad-accent); }
+.dw-quadrant-pick__copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dw-quadrant-pick__copy strong { font-family: var(--dw-font-body); font-size: 13.5px; font-weight: 600; line-height: 1.15; color: var(--dw-ink); }
+.dw-quadrant-pick__copy small { font-family: var(--dw-font-body); font-size: 10px; font-weight: 500; line-height: 1.2; color: var(--dw-ink-faint); white-space: nowrap; }
+.dw-quadrant-pick.is-active { background: var(--dw-ink); color: var(--dw-card); box-shadow: 0 3px 0 #000; }
+.dw-quadrant-pick.is-active .dw-quadrant-pick__copy strong { color: var(--dw-card); }
+.dw-quadrant-pick.is-active .dw-quadrant-pick__copy small { color: #c9c6bc; }
+.dw-quadrant-pick.is-active .dw-quadrant-pick__dot { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24); }
+
+/* 待办区拿回更大的舞台：宽屏时它占中间两列 */
+@container (min-width: 760px) {
+  .dw-grid {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    grid-template-areas:
+      'ideas echo'
+      'todos todos'
+      'pulse pulse';
+    gap: 26px 24px;
+  }
+  .dw-section--echo .dw-letters { display: flex; flex-direction: column; gap: 10px; }
+  .dw-section--echo { align-self: start; }
+}
+@container (min-width: 1060px) {
+  .dw-grid {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1fr) minmax(290px, 0.9fr);
+    grid-template-areas:
+      'ideas todos todos echo'
+      'pulse pulse pulse pulse';
+    gap: 26px 18px;
+  }
+  .dw-section--echo .dw-letters { display: flex; flex-direction: column; gap: 10px; }
+  .dw-section--ideas .dw-notes { columns: 1; }
+  .dw-section--ideas { min-height: 0; }
+  /* 四栏时灵感/信箱变窄：让标题占一行，工具按钮落到下一行 */
+  .dw-section--ideas .dw-section__head,
+  .dw-section--echo .dw-section__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 10px;
+  }
+  .dw-section--ideas .dw-section__head h2,
+  .dw-section--echo .dw-section__head h2 { flex: 1 1 auto; white-space: nowrap; }
+  .dw-section--ideas .dw-tools,
+  .dw-section--echo .dw-tools { flex: 1 1 100%; justify-content: flex-start; }
+}
+@media (max-width: 700px) {
+  .dw-matrix { grid-template-columns: 18px minmax(0, 1fr); gap: 0 2px; }
+  .dw-quadrant { height: 280px; padding: 10px 8px 8px; border-radius: 16px; }
+  .dw-quadrant__head { gap: 4px; padding-bottom: 6px; margin-bottom: 5px; }
+  .dw-quadrant__title { font-size: 16px; }
+  .dw-quadrant__kicker { font-size: 9px; }
+  .dw-quadrant__count { display: none; }
+  .dw-quadrant__add { width: 28px; height: 28px; font-size: 17px; }
+  .dw-matrix__grid { gap: 8px; }
+  .dw-quadrant .dw-todo { padding: 10px 9px 8px; }
+  .dw-quadrant .dw-todo__text { font-size: 14px; }
+  .dw-matrix__axis-x { font-size: 9.5px; }
+  .dw-matrix__axis-y .dw-matrix__axis-name { font-size: 9.5px; }
+}
+
 `;
 
 
@@ -6393,14 +6748,45 @@ window.__ModuleLoader__.load({
       return { todoId: todo.id, text: line };
     }
 
+    /** 四象限 picker：合成器和待办编辑里共用。 */
+    function QuadrantPicker({ t, value, onChange }) {
+      return h(
+        'div',
+        { className: 'dw-quadrant-picker', role: 'radiogroup', 'aria-label': t('quadrantLabel') },
+        TODO_QUADRANTS.map((quad) => {
+          const active = (value || 'plan') === quad.id;
+          return h(
+            'button',
+            {
+              key: quad.id,
+              type: 'button',
+              role: 'radio',
+              'aria-checked': active,
+              className: cx('dw-quadrant-pick', `dw-quadrant-pick--${quad.id}`, active && 'is-active'),
+              onClick: () => onChange(quad.id),
+            },
+            h('span', { className: 'dw-quadrant-pick__dot', 'aria-hidden': 'true' }),
+            h(
+              'span',
+              { className: 'dw-quadrant-pick__copy' },
+              h('strong', null, t(quad.labelKey)),
+              h('small', null, t(quad.hintKey)),
+            ),
+          );
+        }),
+      );
+    }
+
     function TodosSection({ data, t, lang, me, actions, onCompose }) {
       const [editingId, setEditingId] = useState(null);
       const [draft, setDraft] = useState('');
       const [armed, setArmed] = useState(null);
       const [openHidden, setOpenHidden] = useState('');
+      const [editQuadrant, setEditQuadrant] = useState('plan');
       const [menu, setMenu] = useState(null);
       const [drag, setDrag] = useState(null);
       const [dropKey, setDropKey] = useState('');
+      const [dropQuadrant, setDropQuadrant] = useState('');
       const [prefs, setPrefs] = useState(loadTodoPrefs);
       const [optimisticHidden, setOptimisticHidden] = useState(null);
       const migrated = useRef(false);
@@ -6538,15 +6924,23 @@ window.__ModuleLoader__.load({
       function overCard(event, todo) {
         if (!drag || drag.kind !== 'card' || drag.id === todo.id) return;
         event.preventDefault();
+        event.stopPropagation();
         if (dropKey !== todo.id) setDropKey(todo.id);
       }
 
       function dropOnCard(event, todo) {
         event.preventDefault();
+        event.stopPropagation();
         const source = drag;
         setDrag(null);
         setDropKey('');
+        setDropQuadrant('');
         if (!source || source.kind !== 'card' || source.id === todo.id) return;
+        const sourceTodo = data.todos.find((item) => item.id === source.id);
+        const targetQuadrant = quadrantOfTodo(todo);
+        if (sourceTodo && quadrantOfTodo(sourceTodo) !== targetQuadrant) {
+          void actions.updateTodo(sourceTodo, { quadrant: targetQuadrant });
+        }
         const next = orderedTodos.map((item) => item.id).filter((id) => id !== source.id);
         const index = next.indexOf(todo.id);
         if (index < 0) return;
@@ -6554,6 +6948,43 @@ window.__ModuleLoader__.load({
         const nextPrefs = { ...prefs, order: { ...prefs.order, [meId]: next } };
         setPrefs(nextPrefs);
         saveTodoPrefs({ ...nextPrefs, hiddenLines: entries.map((entry) => todoLineKey(entry.todoId, entry.text)) });
+      }
+
+      function overQuadrant(event, quadrant) {
+        if (!drag || drag.kind !== 'card') return;
+        if (event.target.closest('.dw-todo')) return;
+        const sourceTodo = data.todos.find((item) => item.id === drag.id);
+        if (!sourceTodo || quadrantOfTodo(sourceTodo) === quadrant) return;
+        event.preventDefault();
+        if (dropQuadrant !== quadrant) {
+          setDropQuadrant(quadrant);
+          setDropKey('');
+        }
+      }
+
+      function leaveQuadrant(event, quadrant) {
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        setDropQuadrant((current) => (current === quadrant ? '' : current));
+      }
+
+      function dropOnQuadrant(event, quadrant) {
+        event.preventDefault();
+        const source = drag;
+        setDrag(null);
+        setDropKey('');
+        setDropQuadrant('');
+        if (!source || source.kind !== 'card') return;
+        const sourceTodo = data.todos.find((item) => item.id === source.id);
+        if (!sourceTodo || quadrantOfTodo(sourceTodo) === quadrant) return;
+        const next = orderedTodos.map((item) => item.id).filter((id) => id !== source.id);
+        const firstInQuadrant = orderedTodos.find((item) => quadrantOfTodo(item) === quadrant);
+        const index = firstInQuadrant ? next.indexOf(firstInQuadrant.id) : -1;
+        if (index >= 0) next.splice(index, 0, source.id);
+        else next.push(source.id);
+        const nextPrefs = { ...prefs, order: { ...prefs.order, [meId]: next } };
+        setPrefs(nextPrefs);
+        saveTodoPrefs({ ...nextPrefs, hiddenLines: entries.map((entry) => todoLineKey(entry.todoId, entry.text)) });
+        void actions.updateTodo(sourceTodo, { quadrant });
       }
 
       function canMoveLines(todo) {
@@ -6605,19 +7036,24 @@ window.__ModuleLoader__.load({
       function endDrag() {
         setDrag(null);
         setDropKey('');
+        setDropQuadrant('');
       }
 
       function startEdit(todo) {
         setDraft(todo.text);
+        setEditQuadrant(quadrantOfTodo(todo));
         setEditingId(todo.id);
         setArmed(null);
       }
 
       function saveEdit(todo) {
         const next = draft.trim();
+        const nextQuadrant = TODO_QUADRANTS.some((item) => item.id === editQuadrant) ? editQuadrant : quadrantOfTodo(todo);
         setEditingId(null);
-        if (!next || next === todo.text) return;
-        void actions.updateTodo(todo, { text: next });
+        setArmed(null);
+        if (!next) return;
+        if (next === todo.text && nextQuadrant === quadrantOfTodo(todo)) return;
+        void actions.updateTodo(todo, { text: next, quadrant: nextQuadrant });
       }
 
       function renderCard(todo) {
@@ -6686,6 +7122,12 @@ window.__ModuleLoader__.load({
                 ),
                 h(
                   'div',
+                  { className: 'dw-field dw-quadrant-field' },
+                  h('span', { className: 'dw-field__label' }, t('quadrantLabel')),
+                  h(QuadrantPicker, { t, value: editQuadrant, onChange: setEditQuadrant }),
+                ),
+                h(
+                  'div',
                   { className: 'dw-form-foot', style: { marginTop: 0, paddingTop: 0, borderTop: 0 } },
                   h(Strike, { label: t('cancel'), onClick: () => setEditingId(null) }),
                   h(Strike, { label: t('save'), primary: true, onClick: () => saveEdit(todo) }),
@@ -6704,7 +7146,6 @@ window.__ModuleLoader__.load({
                     }, '\u00a0');
                   }
                   const statusMeta = statuses[row.status] || statuses.todo;
-                  const menuOpen = Boolean(menu && menu.todoId === todo.id && menu.text === row.line);
                   const lineKey = `${todo.id}:${row.index}`;
                   const draggingLine = Boolean(drag && drag.kind === 'line' && drag.id === todo.id && drag.index === row.index);
                   return h(
@@ -6726,24 +7167,23 @@ window.__ModuleLoader__.load({
                       onDrop: (event) => dropOnLine(event, todo, row.index),
                       onContextMenu: (event) => {
                         event.preventDefault();
-                        const lineRect = event.currentTarget.getBoundingClientRect();
-                        const scroll = event.currentTarget.closest('.dw-scroll');
-                        const bounds = scroll
-                          ? scroll.getBoundingClientRect()
-                          : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+                        const section = event.currentTarget.closest('.dw-section--todos');
+                        const sectionRect = section
+                          ? section.getBoundingClientRect()
+                          : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
                         const menuWidth = 158;
                         const menuHeight = 96;
-                        const x = event.clientX - lineRect.left;
-                        const y = event.clientY - lineRect.top;
-                        const minX = Math.max(0, bounds.left - lineRect.left + 8);
-                        const maxX = Math.max(minX, Math.min(lineRect.width - 8, bounds.right - lineRect.left - menuWidth - 8));
-                        const minY = Math.max(0, bounds.top - lineRect.top + 8);
-                        const maxY = Math.max(minY, bounds.bottom - lineRect.top - menuHeight - 8);
+                        const rawX = event.clientX - sectionRect.left;
+                        const rawY = event.clientY - sectionRect.top;
+                        const minX = Math.max(0, 8 - sectionRect.left);
+                        const maxX = Math.max(minX, Math.min(sectionRect.width - menuWidth - 8, window.innerWidth - menuWidth - 8 - sectionRect.left));
+                        const minY = Math.max(0, 8 - sectionRect.top);
+                        const maxY = Math.max(minY, Math.min(sectionRect.height - menuHeight - 8, window.innerHeight - menuHeight - 8 - sectionRect.top));
                         setMenu({
                           todoId: todo.id,
                           text: row.line,
-                          x: Math.max(minX, Math.min(x, maxX)),
-                          y: Math.max(minY, Math.min(y, maxY)),
+                          x: Math.max(minX, Math.min(rawX, maxX)),
+                          y: Math.max(minY, Math.min(rawY, maxY)),
                         });
                       },
                     },
@@ -6764,22 +7204,6 @@ window.__ModuleLoader__.load({
                       h('span', { 'aria-hidden': 'true' }, statusMeta.glyph),
                     ),
                     h('span', { className: 'dw-todo__line-text' }, row.line),
-                    menuOpen
-                      ? h(
-                          'div',
-                          {
-                            className: 'dw-line-menu',
-                            style: { left: `${menu.x}px`, top: `${menu.y}px` },
-                            onClick: (event) => event.stopPropagation(),
-                          },
-                          h('button', { type: 'button', className: 'dw-menu__item', onClick: () => hideLines(todo, [row.line]) }, t('hideThis')),
-                          h(
-                            'button',
-                            { type: 'button', className: 'dw-menu__item', onClick: () => hideLines(todo, String(todo.text || '').split('\n')) },
-                            t('hideCard'),
-                          ),
-                        )
-                      : null,
                   );
                 }),
                 hiddenOpen && hiddenRows.length > 0
@@ -6830,6 +7254,68 @@ window.__ModuleLoader__.load({
         );
       }
 
+      function renderQuadrant(quad) {
+        const items = orderedTodos.filter((todo) => quadrantOfTodo(todo) === quad.id);
+        return h(
+          'div',
+          {
+            key: quad.id,
+            className: cx('dw-quadrant', `dw-quadrant--${quad.id}`, dropQuadrant === quad.id && 'is-drop-target'),
+          },
+          h(
+            'div',
+            { className: 'dw-quadrant__head' },
+            h(
+              'div',
+              { className: 'dw-quadrant__heading' },
+              h(
+                'span',
+                { className: 'dw-quadrant__kicker' },
+                h('span', { className: 'dw-quadrant__dot', 'aria-hidden': 'true' }),
+                t(quad.hintKey),
+              ),
+              h('h3', { className: 'dw-quadrant__title' }, t(quad.labelKey)),
+            ),
+            h('span', { className: 'dw-quadrant__count' }, String(items.length)),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'dw-quadrant__add',
+                onClick: () => onCompose('todo', quad.id),
+                title: t('addHere'),
+                'aria-label': `${t('addHere')} · ${t(quad.labelKey)}`,
+              },
+              '＋',
+            ),
+          ),
+          h(
+            'div',
+            {
+              className: 'dw-quadrant__scroll',
+              onDragOver: (event) => overQuadrant(event, quad.id),
+              onDragLeave: (event) => leaveQuadrant(event, quad.id),
+              onDrop: (event) => dropOnQuadrant(event, quad.id),
+            },
+            items.length > 0
+              ? items.map(renderCard)
+              : h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'dw-quadrant__empty',
+                    onClick: () => onCompose('todo', quad.id),
+                  },
+                  h('span', { className: 'dw-quadrant__empty-plus', 'aria-hidden': 'true' }, '＋'),
+                  h('strong', null, t('matrixEmpty')),
+                  h('small', null, t('matrixAddHere')),
+                ),
+          ),
+        );
+      }
+
+      const menuTodo = menu ? data.todos.find((todo) => todo.id === menu.todoId) : null;
+
       return h(
         'section',
         { className: 'dw-section dw-section--todos dw-in' },
@@ -6843,12 +7329,45 @@ window.__ModuleLoader__.load({
             ),
           ],
         }),
-        data.todos.length === 0
-          ? h(EmptyBox, {
-              title: t('emptyTodosTitle'),
-              actions: [h(Strike, { key: 'add', label: t('addTodo'), primary: true, onClick: () => onCompose('todo') })],
-            })
-          : h('div', { className: 'dw-cards' }, orderedTodos.map(renderCard)),
+        h(
+          'div',
+          { className: 'dw-matrix', role: 'group', 'aria-label': t('matrixLabel') },
+          h(
+            'div',
+            { className: 'dw-matrix__axis-y', 'aria-hidden': 'true' },
+            h('span', { className: 'dw-matrix__axis-arrow' }, '↑'),
+            h('span', { className: 'dw-matrix__axis-name' }, t('matrixImportance')),
+          ),
+          h(
+            'div',
+            { className: 'dw-matrix__body' },
+            h(
+              'div',
+              { className: 'dw-matrix__axis-x', 'aria-hidden': 'true' },
+              h('span', null, `← ${t('matrixNotUrgent')}`),
+              h('span', { className: 'dw-matrix__axis-name' }, t('matrixUrgency')),
+              h('span', null, `${t('matrixUrgent')} →`),
+            ),
+            h('div', { className: 'dw-matrix__grid' }, TODO_QUADRANTS.map(renderQuadrant)),
+            h('p', { className: 'dw-matrix__hint' }, t('matrixHint')),
+          ),
+        ),
+        menuTodo
+          ? h(
+              'div',
+              {
+                className: 'dw-line-menu',
+                style: { left: `${menu.x}px`, top: `${menu.y}px` },
+                onClick: (event) => event.stopPropagation(),
+              },
+              h('button', { type: 'button', className: 'dw-menu__item', onClick: () => hideLines(menuTodo, [menu.text]) }, t('hideThis')),
+              h(
+                'button',
+                { type: 'button', className: 'dw-menu__item', onClick: () => hideLines(menuTodo, String(menuTodo.text || '').split('\n')) },
+                t('hideCard'),
+              ),
+            )
+          : null,
       );
     }
 
@@ -7721,6 +8240,18 @@ window.__ModuleLoader__.load({
               `${textLength(composer.text)} / ${max}`,
             ),
           ),
+          type === 'todo'
+            ? h(
+                'div',
+                { className: 'dw-field dw-quadrant-field' },
+                h('span', { className: 'dw-field__label' }, t('quadrantLabel')),
+                h(QuadrantPicker, {
+                  t,
+                  value: composer.quadrant || 'plan',
+                  onChange: (quadrant) => onChange({ quadrant }),
+                }),
+              )
+            : null,
           type === 'opinion'
             ? h(
                 'div',
@@ -8370,8 +8901,13 @@ window.__ModuleLoader__.load({
         return meRef.current;
       }
 
-      function openComposer(type) {
-        setComposer({ type, text: '', mood: 'casual' });
+      function openComposer(type, quadrant) {
+        setComposer({
+          type,
+          text: '',
+          mood: 'casual',
+          quadrant: TODO_QUADRANTS.some((item) => item.id === quadrant) ? quadrant : 'plan',
+        });
         setComposerError('');
         setComposerBusy(false);
       }
@@ -8413,7 +8949,14 @@ window.__ModuleLoader__.load({
               setComposerBusy(false);
               return;
             }
-            await request('/todos', { method: 'POST', body: { text }, memberId: member.id });
+            await request('/todos', {
+              method: 'POST',
+              body: {
+                text,
+                quadrant: TODO_QUADRANTS.some((item) => item.id === current.quadrant) ? current.quadrant : 'plan',
+              },
+              memberId: member.id,
+            });
           } else {
             await request('/opinions', { method: 'POST', body: { text, mood: current.mood || 'casual' } });
           }
@@ -8521,7 +9064,11 @@ window.__ModuleLoader__.load({
 
       async function restoreTodo(todo) {
         const authorId = authorIdFor(todo.authorId);
-        await request('/todos', { method: 'POST', body: { text: todo.text, status: todo.status }, memberId: authorId || undefined });
+        await request('/todos', {
+          method: 'POST',
+          body: { text: todo.text, status: todo.status, quadrant: quadrantOfTodo(todo) },
+          memberId: authorId || undefined,
+        });
         await refresh();
       }
 

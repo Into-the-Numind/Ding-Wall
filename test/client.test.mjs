@@ -173,9 +173,31 @@ test('匿名信：点击打开详情弹窗，点赞使用纸片拇指 icon，无
 });
 
 test('待办右键菜单：跟随鼠标点击点出现', () => {
-  assert.ok(SOURCE.includes('event.clientX - lineRect.left'), '菜单必须读取鼠标 clientX');
-  assert.ok(SOURCE.includes('event.clientY - lineRect.top'), '菜单必须读取鼠标 clientY');
+  assert.ok(SOURCE.includes('event.clientX - sectionRect.left'), '菜单必须读取鼠标 clientX');
+  assert.ok(SOURCE.includes('event.clientY - sectionRect.top'), '菜单必须读取鼠标 clientY');
   assert.ok(SOURCE.includes("style: { left: `${menu.x}px`, top: `${menu.y}px` }"), '菜单必须用点击坐标定位');
+  assert.ok(SOURCE.includes('className: \'dw-line-menu\''), '菜单要挂在待办区根节点，不能被象限滚动裁掉');
+});
+
+test('待办矩阵：2×2 紧急 × 重要，每象限独立滚动且可添加 / 换象限', () => {
+  for (const token of ['TODO_QUADRANTS', 'dw-matrix__grid', 'dw-quadrant__scroll', 'QuadrantPicker', 'setEditQuadrant', 'dropOnQuadrant']) {
+    assert.ok(SOURCE.includes(token), `缺少矩阵关键实现 ${token}`);
+  }
+  assert.match(SOURCE, /\.dw-matrix__grid \{[\s\S]*?grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/, '矩阵应为 2×2 网格');
+  assert.match(SOURCE, /\.dw-quadrant__scroll \{[\s\S]*?overflow-y: auto/, '每个象限要能独立上下滚动');
+  assert.match(SOURCE, /\.dw-quadrant \{[\s\S]*?height: 318px/, '象限需要固定高度才能各自滚动');
+  assert.ok(SOURCE.includes("onCompose('todo', quad.id)"), '每个象限要有自己的添加入口');
+  assert.ok(SOURCE.includes('quadrant: TODO_QUADRANTS.some'), '合成器提交时要带象限');
+  assert.ok(SOURCE.includes('quadrant: quadrantOfTodo(todo)'), '撤销恢复时要保留原象限');
+  const dict = applyPlugin().dictionaries['dsh-ding-wall'];
+  for (const key of [
+    'matrixUrgency', 'matrixImportance', 'matrixNotUrgent', 'matrixUrgent',
+    'quadPlan', 'quadPlanHint', 'quadDo', 'quadDoHint', 'quadLater', 'quadLaterHint',
+    'quadQuick', 'quadQuickHint', 'quadrantLabel', 'matrixEmpty', 'matrixAddHere', 'matrixHint', 'matrixLabel',
+  ]) {
+    assert.equal(typeof dict.zh[key], 'string', 'zh.' + key);
+    assert.equal(typeof dict.en[key], 'string', 'en.' + key);
+  }
 });
 
 test('头像：共 62 个可达选择，且不重复', () => {
