@@ -186,6 +186,12 @@ test('头像：共 62 个可达选择，且不重复', () => {
   assert.equal(new Set(faces).size, 62, '头像不能重复');
 });
 
+test('编辑模式：灵感与待办的编辑框默认高度为 228px（三倍于 76px）', () => {
+  const rule = SOURCE.match(/\.dw-idea-detail__editor,\s*\n\.dw-editor \.dw-textarea \{[\s\S]*?\}/);
+  assert.ok(rule, '必须有一条同时覆盖灵感和待办编辑框的规则');
+  assert.match(rule[0], /min-height:\s*228px/, '编辑框高度必须是原来 76px 的三倍');
+});
+
 test('产物纯净：无 import、无 Node/平台包、无外链请求', () => {
   assert.ok(!/^\s*import\s/m.test(SOURCE), '浏览器 bundle 不能有 import 语句');
   assert.ok(!/require\(['"](?!react['"])/.test(SOURCE), '不能 require 平台包之外的模块');

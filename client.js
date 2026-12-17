@@ -5945,6 +5945,15 @@ window.__ModuleLoader__.load({
 .dw-card--identity .dw-emoji-grid { gap: 7px; padding: 2px 2px 4px 0; }
 .dw-card--identity .dw-emoji { font-size: 24px; }
 
+
+/* 灵感 / 待办进入编辑模式：编辑框默认高度为原来的三倍（76px → 228px） */
+.dw-idea-detail__editor,
+.dw-editor .dw-textarea {
+  min-height: 228px;
+}
+/* 编辑时只保留取消/保存，不再露出旧的「编辑/删除」操作行 */
+.dw-todo:has(.dw-editor) .dw-todo__foot { display: none; }
+
 `;
 
 

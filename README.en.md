@@ -42,6 +42,10 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 | --- | --- |
 | ![Note detail](screenshots/note-detail.png) | ![Letter detail](screenshots/letter-detail.png) |
 
+| Idea edit (3× height) | To-do edit (3× height) |
+| --- | --- |
+| ![Idea edit](screenshots/edit-idea.png) | ![To-do edit](screenshots/edit-todo.png) |
+
 | Team pulse | Booking calendar |
 | --- | --- |
 | ![Team pulse](screenshots/team-pulse.png) | ![Booking calendar](screenshots/booking-calendar.png) |

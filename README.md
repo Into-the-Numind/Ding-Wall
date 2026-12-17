@@ -42,6 +42,10 @@
 | --- | --- |
 | ![便签详情](screenshots/note-detail.png) | ![匿名信详情](screenshots/letter-detail.png) |
 
+| 灵感编辑（三倍高度） | 待办编辑（三倍高度） |
+| --- | --- |
+| ![灵感编辑](screenshots/edit-idea.png) | ![待办编辑](screenshots/edit-todo.png) |
+
 | 团队脉搏 | 预订日历 |
 | --- | --- |
 | ![团队脉搏](screenshots/team-pulse.png) | ![预订日历](screenshots/booking-calendar.png) |
