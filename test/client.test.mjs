@@ -220,6 +220,8 @@ test('待办矩阵按成员独立：成员名片切换，默认自己，别人�
   }
   assert.ok(SOURCE.includes('todo.authorId === selectedAuthorId'), '矩阵内容必须按所选成员过滤');
   assert.ok(SOURCE.includes("{ key: selectedAuthorId, className: 'dw-matrix'"), '切换成员时重置矩阵内部滚动');
+  assert.ok(SOURCE.includes('pickedAuthor.forMe === meId'), '临时切换必须绑定当前本地登录身份，换账号后自动失效');
+  assert.ok(SOURCE.includes("const selectedAuthorId = pickedAuthorId || ownBoardId ||"), '未手动切换时默认永远选本地本人');
   assert.ok(SOURCE.includes('isOwnBoard\n              ? h('), '只有自己的矩阵显示添加按钮');
   const dict = applyPlugin().dictionaries['dsh-ding-wall'];
   for (const key of ['matrixPeople', 'matrixMine', 'matrixPeerHint']) {

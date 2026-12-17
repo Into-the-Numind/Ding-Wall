@@ -6846,7 +6846,7 @@ window.__ModuleLoader__.load({
       const [drag, setDrag] = useState(null);
       const [dropKey, setDropKey] = useState('');
       const [dropQuadrant, setDropQuadrant] = useState('');
-      const [selectedAuthorId, setSelectedAuthorId] = useState(me && me.id ? me.id : '');
+      const [pickedAuthor, setPickedAuthor] = useState(null);
       const [prefs, setPrefs] = useState(loadTodoPrefs);
       const [optimisticHidden, setOptimisticHidden] = useState(null);
       const migrated = useRef(false);
@@ -6879,6 +6879,14 @@ window.__ModuleLoader__.load({
       const memberList = meId
         ? allMembers.slice().sort((a, b) => (b.id === meId ? 1 : 0) - (a.id === meId ? 1 : 0))
         : allMembers;
+      // 默认永远选本地登录的本人；只有本人明确点过别人的名片才临时切过去。
+      // pickedAuthor 记住「是在哪个 meId 下点的」，登录身份一换就自动失效回到本人。
+      const pickedAuthorId =
+        pickedAuthor && pickedAuthor.forMe === meId && memberList.some((member) => member.id === pickedAuthor.id)
+          ? pickedAuthor.id
+          : '';
+      const ownBoardId = meId && memberList.some((member) => member.id === meId) ? meId : '';
+      const selectedAuthorId = pickedAuthorId || ownBoardId || (memberList[0] ? memberList[0].id : '');
       const wallEntries = Array.isArray(data.hidden) ? data.hidden : [];
       const entries = optimisticHidden || (data.hideRecord ? wallEntries : seedEntries.current);
       const hiddenSet = new Set(entries.map((entry) => todoLineKey(entry.todoId || '', entry.text || '')));
@@ -6909,17 +6917,8 @@ window.__ModuleLoader__.load({
         };
       }, [menu]);
 
-      useEffect(() => {
-        if (meId) setSelectedAuthorId(meId);
-      }, [meId]);
-
-      useEffect(() => {
-        if (memberList.some((member) => member.id === selectedAuthorId)) return;
-        setSelectedAuthorId(meId || (memberList[0] ? memberList[0].id : ''));
-      }, [memberList, selectedAuthorId, meId]);
-
       function selectMember(memberId) {
-        setSelectedAuthorId(memberId);
+        setPickedAuthor(memberId === meId ? null : { id: memberId, forMe: meId });
         setEditingId(null);
         setDraft('');
         setArmed(null);
