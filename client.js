@@ -66,7 +66,9 @@ window.__ModuleLoader__.load({
       matrixEmpty: '这个象限还空着',
       matrixAddHere: '点这里加一张待办',
       addHere: '在此象限添加待办',
-      matrixHint: '拖动卡片到别的象限，调整紧急 / 重要程度；点编辑也能改。',
+      matrixHint: '整张卡片都可以拖到别的象限，调整紧急 / 重要程度；点编辑也能改。',
+      dropHere: '松手，放到这个象限',
+      dragLineHint: '拖动这一行调整行序',
       matrixLabel: '待办象限矩阵',
       matrixPeople: '选择成员',
       matrixMine: '我',
@@ -292,7 +294,9 @@ window.__ModuleLoader__.load({
       matrixEmpty: 'This quadrant is empty',
       matrixAddHere: 'Click to add a to-do here',
       addHere: 'Add a to-do in this quadrant',
-      matrixHint: 'Drag a card to another quadrant to change urgency / importance, or use Edit.',
+      matrixHint: 'Drag any card to another quadrant to change urgency / importance, or use Edit.',
+      dropHere: 'Drop into this quadrant',
+      dragLineHint: 'Drag this line to reorder',
       matrixLabel: 'To-do urgency and importance matrix',
       matrixPeople: 'Choose a member',
       matrixMine: 'Me',
@@ -6410,6 +6414,53 @@ window.__ModuleLoader__.load({
   .dw-row { gap: 22px; }
 }
 
+
+/* 整张待办卡可拖到其它象限；行排序改由行尾小把手承担 */
+.dw-todo.is-draggable { cursor: grab; }
+.dw-todo.is-draggable:active { cursor: grabbing; }
+.dw-quadrant { position: relative; }
+.dw-quadrant__drop {
+  position: absolute;
+  top: 50px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 5;
+  pointer-events: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--dw-ink);
+  color: var(--dw-card);
+  font-family: var(--dw-font-body);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 #000, 0 8px 14px -8px rgba(18, 22, 28, 0.4);
+}
+.dw-quadrant.is-drop-target .dw-quadrant__scroll {
+  border-radius: 12px;
+  background: rgba(0, 100, 191, 0.045);
+  box-shadow: inset 0 0 0 1px rgba(0, 100, 191, 0.14);
+}
+.dw-todo__line-grip {
+  flex: none;
+  padding: 0 2px;
+  color: var(--dw-ink-faint);
+  font-family: var(--dw-font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -1px;
+  cursor: grab;
+  user-select: none;
+  opacity: 0;
+  transition: opacity 0.14s var(--dw-ease);
+}
+.dw-todo:hover .dw-todo__line-grip,
+.dw-todo__line:hover .dw-todo__line-grip { opacity: 0.7; }
+.dw-todo__line-grip:hover { opacity: 1 !important; color: var(--dw-ink); }
+.dw-todo__line-grip:active { cursor: grabbing; }
+@media (hover: none) { .dw-todo__line-grip { opacity: 0.55; } }
+
 `;
 
 
@@ -7064,6 +7115,13 @@ window.__ModuleLoader__.load({
         if (!drag || drag.kind !== 'card' || drag.id === todo.id) return;
         event.preventDefault();
         event.stopPropagation();
+        const sourceTodo = data.todos.find((item) => item.id === drag.id);
+        const targetQuadrant = quadrantOfTodo(todo);
+        if (sourceTodo && quadrantOfTodo(sourceTodo) !== targetQuadrant) {
+          if (dropQuadrant !== targetQuadrant) setDropQuadrant(targetQuadrant);
+        } else if (dropQuadrant) {
+          setDropQuadrant('');
+        }
         if (dropKey !== todo.id) setDropKey(todo.id);
       }
 
@@ -7214,6 +7272,15 @@ window.__ModuleLoader__.load({
               draggingCard && 'is-dragging',
               dropKey === todo.id && 'is-drop-target',
             ),
+            draggable: draggableCard && !editing,
+            onDragStart: (event) => {
+              if (event.target.closest('button, textarea, input, select, a, .dw-todo__line-grip, .dw-todo__grip')) {
+                if (!event.target.closest('.dw-todo__line-grip, .dw-todo__grip')) event.preventDefault();
+                return;
+              }
+              beginCardDrag(event, todo);
+            },
+            onDragEnd: endDrag,
             onDragOver: (event) => overCard(event, todo),
             onDragLeave: () => setDropKey((current) => (current === todo.id ? '' : current)),
             onDrop: (event) => dropOnCard(event, todo),
@@ -7298,9 +7365,6 @@ window.__ModuleLoader__.load({
                         draggingLine && 'is-dragging',
                         dropKey === lineKey && 'is-drop-target',
                       ),
-                      draggable: movableLines,
-                      onDragStart: (event) => beginLineDrag(event, todo, row.index),
-                      onDragEnd: endDrag,
                       onDragOver: (event) => overLine(event, todo, row.index),
                       onDragLeave: () => setDropKey((current) => (current === lineKey ? '' : current)),
                       onDrop: (event) => dropOnLine(event, todo, row.index),
@@ -7343,6 +7407,20 @@ window.__ModuleLoader__.load({
                       h('span', { 'aria-hidden': 'true' }, statusMeta.glyph),
                     ),
                     h('span', { className: 'dw-todo__line-text' }, row.line),
+                    movableLines
+                      ? h(
+                          'span',
+                          {
+                            className: 'dw-todo__line-grip',
+                            draggable: true,
+                            'aria-hidden': 'true',
+                            title: t('dragLineHint'),
+                            onDragStart: (event) => beginLineDrag(event, todo, row.index),
+                            onDragEnd: endDrag,
+                          },
+                          '≡',
+                        )
+                      : null,
                   );
                 }),
                 hiddenOpen && hiddenRows.length > 0
@@ -7430,6 +7508,9 @@ window.__ModuleLoader__.load({
                 )
               : null,
           ),
+          dropQuadrant === quad.id
+            ? h('span', { className: 'dw-quadrant__drop', role: 'status' }, t('dropHere'))
+            : null,
           h(
             'div',
             {

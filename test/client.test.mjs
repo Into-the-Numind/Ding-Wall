@@ -179,6 +179,20 @@ test('待办右键菜单：跟随鼠标点击点出现', () => {
   assert.ok(SOURCE.includes('className: \'dw-line-menu\''), '菜单要挂在待办区根节点，不能被象限滚动裁掉');
 });
 
+test('待办拖动：整张卡片可拖到其它象限，行序由行尾小把手调整', () => {
+  assert.ok(SOURCE.includes('draggable: draggableCard && !editing'), '整张待办卡必须可拖动（编辑时除外）');
+  assert.ok(SOURCE.includes("className: 'dw-quadrant__drop'"), '拖到象限上时必须有投放提示');
+  assert.ok(SOURCE.includes("t('dropHere')"), '投放提示要有中英文案');
+  assert.ok(SOURCE.includes("className: 'dw-todo__line-grip'"), '行内排序必须保留独立小把手');
+  assert.ok(SOURCE.includes("t('dragLineHint')"), '行内小把手要有提示');
+  assert.ok(!SOURCE.includes('draggable: movableLines'), '整行文字不再抢走整卡拖动');
+  for (const key of ['dropHere', 'dragLineHint']) {
+    const dict = applyPlugin().dictionaries['dsh-ding-wall'];
+    assert.equal(typeof dict.zh[key], 'string', 'zh.' + key);
+    assert.equal(typeof dict.en[key], 'string', 'en.' + key);
+  }
+});
+
 test('待办矩阵：2×2 紧急 × 重要，每象限独立滚动且可添加 / 换象限', () => {
   for (const token of ['TODO_QUADRANTS', 'dw-matrix__grid', 'dw-quadrant__scroll', 'QuadrantPicker', 'setEditQuadrant', 'dropOnQuadrant']) {
     assert.ok(SOURCE.includes(token), `缺少矩阵关键实现 ${token}`);
