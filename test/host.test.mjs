@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { apply } from '../lib/index.js';
+import { Store } from '../lib/store.js';
 import { TEAM_SERVER_CA, TEAM_SERVER_URL, resolveConfig } from '../lib/config.js';
 
 const PREFIX = '/api/ding-wall';
@@ -197,6 +198,75 @@ test('本地模式：成员、想法、待办、匿名意见完整走一遍', as
     const afterDelete = await (await json(base, `${PREFIX}/state`)).json();
     assert.equal(afterDelete.opinions.length, 0);
   });
+});
+
+test('待办迁移：旧多行卡拆成独立项，并重映射隐藏记录里的 todoId', async () => {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ding-wall-migrate-'));
+  try {
+    const oldId = '11111111-1111-4111-8111-111111111111';
+    const createdAt = '2026-12-01T00:00:00.000Z';
+    const completedAt = '2026-12-02T00:00:00.000Z';
+    const rawState = {
+      version: 1,
+      members: [
+        { id: 'm1', name: '阿岚', emoji: '🦉', color: '#57795f', joinedAt: createdAt },
+        { id: 'm2', name: '阿岸', emoji: '🌊', color: '#2f5375', joinedAt: createdAt },
+      ],
+      ideas: [
+        {
+          id: 'hide-1',
+          text: '⟦DW-HIDE/1⟧' + JSON.stringify({ version: 1, hidden: [{ todoId: oldId, text: '第二行' }, { todoId: oldId, text: '已经不存在' }] }),
+          authorId: 'm1',
+          createdAt,
+          updatedAt: createdAt,
+          reactions: { fire: { count: 0, by: [] } },
+        },
+      ],
+      todos: [
+        {
+          id: oldId,
+          text: '第一行\n\n第二行\n第三行',
+          authorId: 'm1',
+          status: 'doing',
+          lineStatuses: ['todo', 'todo', 'doing', 'done'],
+          quadrant: 'quick',
+          createdAt,
+          updatedAt: createdAt,
+          completedAt,
+          reactions: { fire: { count: 1, by: ['m2'] } },
+        },
+      ],
+      opinions: [],
+    };
+    await fs.writeFile(path.join(dataDir, 'wall.json'), JSON.stringify(rawState), 'utf8');
+    const store = new Store({ dataDir });
+    store.load();
+    const items = store.state.todos;
+    assert.equal(items.length, 3, '三个非空行应拆成三条独立待办');
+    assert.deepEqual(items.map((todo) => todo.text), ['第一行', '第二行', '第三行']);
+    assert.deepEqual(items.map((todo) => todo.status), ['todo', 'doing', 'done']);
+    assert.ok(items.every((todo) => todo.quadrant === 'quick'), '旧象限应继承到每一条');
+    assert.equal(items[0].id, oldId, '第一项沿用旧 id，保留老引用');
+    assert.equal(items[0].reactions.fire.count, 1, '旧卡片上的 fire 归到第一项');
+    assert.equal(items[1].reactions.fire.count, 0);
+    assert.equal(items[2].completedAt, completedAt, '完成项保留完成时间');
+    assert.ok(items.every((todo) => !todo.text.includes('\n')), '迁移后每项都应是单行');
+    assert.ok(items.every((todo) => todo.lineStatuses.length === 1));
+
+    const hideText = store.state.ideas[0].text;
+    const hidden = JSON.parse(hideText.slice('⟦DW-HIDE/1⟧'.length)).hidden;
+    assert.equal(hidden.length, 2, '可映射的隐藏项保留，失效项原样留着');
+    assert.equal(hidden[0].todoId, items[1].id, '隐藏记录里的 todoId 要指向拆分后的第二项');
+    assert.equal(hidden[0].text, '第二行');
+    assert.equal(hidden[1].text, '已经不存在');
+
+    await store.close();
+    const persisted = JSON.parse(await fs.readFile(path.join(dataDir, 'wall.json'), 'utf8'));
+    assert.equal(persisted.todos.length, 3, '迁移结果要落盘，避免重启重复生成 id');
+    assert.ok(persisted.todos.every((todo) => !todo.text.includes('\n')));
+  } finally {
+    await fs.rm(dataDir, { recursive: true, force: true });
+  }
 });
 
 test('待办象限：默认计划、可改象限、非法值拒绝', async () => {

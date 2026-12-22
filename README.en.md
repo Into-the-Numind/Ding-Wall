@@ -54,9 +54,13 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 | --- | --- |
 | ![To-do matrix](screenshots/todo-matrix.png) | ![Member matrix](screenshots/todo-matrix-person.png) |
 
-| Dragging a whole card to another quadrant | Adding in a quadrant |
+| Dragging a to-do item to another quadrant | Adding in a quadrant |
 | --- | --- |
 | ![Quadrant drop target](screenshots/todo-drag.png) | ![Quadrant picker](screenshots/todo-quadrant-composer.png) |
+
+| Hidden list | Editing an item (quadrant too) |
+| --- | --- |
+| ![Hidden list](screenshots/todo-hidden.png) | ![Edit to-do](screenshots/todo-edit.png) |
 
 | Team pulse | Booking calendar |
 | --- | --- |
@@ -74,10 +78,11 @@ If you'd like an agent to install it, send the one-liner below to an AI agent th
 ## Features
 
 - **Avatars** — 50 new playful faces (animals, food, nature, objects and expressions) join the original 12 for 62 choices; the identity card scrolls on short windows.
-- **Booking calendar** — a Monday-first month grid under the mailbox, with conflict warnings, 30-minute time dropdowns and 2,000-character bookings.
+- **Booking calendar** — a Monday-first month grid to the right of the to-do matrix, with conflict warnings, 30-minute time dropdowns and 2,000-character bookings.
 - **Ideas as index cards** — one click to put a thought on the desk; click any note to open a larger detail card for full reading, reactions, pinning, editing or removal.
-- **To-do matrix** — urgency on the horizontal axis and importance on the vertical. **Every member has their own independent matrix**, switched with member cards at the top (your own board always opens by default with a Me badge; reloading or changing the local identity returns to it). The four quadrants scroll independently; on your own matrix each quadrant has its own ＋ to add a to-do there, and the composer and edit mode also let you pick a quadrant. **The whole card is draggable from anywhere** to another quadrant; the target quadrant lights up and shows “Drop into this quadrant”. Line reordering uses the small handle at the end of each line. Per-line status, right-click hiding, undo and the shared hidden list all remain; on someone else's matrix you can browse, while add controls are tucked away.
-- **To-dos as index cards** — every card is a separate paper tile; each line has its own status icon, tap it to cycle Not started / In progress / Done. Drag order is local to you; finished lines can be hidden into a shared hidden list (`⟦DW-HIDE/1⟧`) that syncs through the wall, and deletes can be undone within 10 seconds.
+- **To-do matrix** — urgency on the horizontal axis and importance on the vertical. **Every member has their own independent matrix**, switched with member cards at the top (your own board always opens by default with a Me badge; reloading or changing the local identity returns to it). The four quadrants scroll independently; on your own matrix each quadrant has its own ＋ to add a to-do there, and the composer and edit mode also let you pick a quadrant.
+- **To-dos are individual items — no more to-do cards**: each quadrant is a list that grows downward, one to-do per row. **Drag any item directly to another quadrant**; the target lights up and shows “Drop into this quadrant”. Tap the status circle to cycle Not started / In progress / Done; hover to edit (text and quadrant) or delete; right-click to tuck an item into the Hidden list and bring it back from the toggle at the top of the to-do area. Sort order is local; the hidden list syncs through the wall via `⟦DW-HIDE/1⟧`. Pasting multiple lines in the composer splits them into separate to-dos.
+- **Legacy migration** — upgrading to 0.8.0 splits old multi-line to-do cards into individual to-dos, keeping author, per-line statuses, quadrant and the hidden list; the old card’s fire reaction goes to its first item. The server migrates and backs up the data once on startup.
 - **Anonymous mailbox** — opinions are posted without an author; the server does not store who wrote them. Click a letter to open its detail sheet, then like or delete it (team moderation; still no author stored).
 - **Real-time team pulse** — presence, activity bars and a hand-drawn weekly rhythm.
 - **Morning paper** — a broadsheet view for stand-ups, refreshed daily.

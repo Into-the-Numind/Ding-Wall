@@ -115,9 +115,9 @@ test('品牌版本号与待办：显示版本、无分类、可点状态图标',
   assert.match(SOURCE, /statusTodo: '未开始'/, '状态文案：未开始');
   assert.match(SOURCE, /statusDoing: '推进中'/, '状态文案：推进中');
   assert.match(SOURCE, /statusDone: '已完成'/, '状态文案：已完成');
-  assert.match(SOURCE, /dw-todo__status/, '每行待办必须有状态图标按钮');
-  assert.match(SOURCE, /dw-todo__line/, '待办必须按行渲染状态');
-  assert.match(SOURCE, /lineStatuses/, '待办必须使用逐行状态字段');
+  assert.match(SOURCE, /dw-todo__status/, '每条待办必须有状态图标按钮');
+  assert.match(SOURCE, /dw-todo__row/, '每条待办必须按单项渲染状态');
+  assert.match(SOURCE, /statusMeta\.next/, '点击状态图标要能更新这条待办的状态');
   assert.doesNotMatch(SOURCE, /dw-sub/, '品牌下的副标题区域必须删除');
   assert.doesNotMatch(SOURCE, /dw-lane__head/, '分类栏头必须删除');
   assert.doesNotMatch(SOURCE, /dw-lane__head|laneDrag|dropLane/, '不再使用按分类拖拽');
@@ -179,13 +179,15 @@ test('待办右键菜单：跟随鼠标点击点出现', () => {
   assert.ok(SOURCE.includes('className: \'dw-line-menu\''), '菜单要挂在待办区根节点，不能被象限滚动裁掉');
 });
 
-test('待办拖动：整张卡片可拖到其它象限，行序由行尾小把手调整', () => {
-  assert.ok(SOURCE.includes('draggable: draggableCard && !editing'), '整张待办卡必须可拖动（编辑时除外）');
+test('待办项：每条待办独立可拖到其它象限，不再使用待办卡', () => {
+  assert.ok(SOURCE.includes('dw-todo--item'), '每条待办必须是独立项，而不是一张卡');
+  assert.ok(SOURCE.includes('dw-todo__row'), '每条待办用单行/单项布局');
+  assert.ok(SOURCE.includes('draggable: draggableCard && !editing'), '每条待办必须可拖动（编辑时除外）');
   assert.ok(SOURCE.includes("className: 'dw-quadrant__drop'"), '拖到象限上时必须有投放提示');
   assert.ok(SOURCE.includes("t('dropHere')"), '投放提示要有中英文案');
-  assert.ok(SOURCE.includes("className: 'dw-todo__line-grip'"), '行内排序必须保留独立小把手');
-  assert.ok(SOURCE.includes("t('dragLineHint')"), '行内小把手要有提示');
-  assert.ok(!SOURCE.includes('draggable: movableLines'), '整行文字不再抢走整卡拖动');
+  assert.ok(!SOURCE.includes('dw-todo__line-grip'), '不再需要行内小把手');
+  assert.ok(!SOURCE.includes('hideCard'), '不再有「隐藏整张卡」');
+  assert.ok(SOURCE.includes("text.split('\\n')") && SOURCE.includes('parts.slice().reverse()'), '合成器里每行应拆成一条独立待办');
   for (const key of ['dropHere', 'dragLineHint']) {
     const dict = applyPlugin().dictionaries['dsh-ding-wall'];
     assert.equal(typeof dict.zh[key], 'string', 'zh.' + key);
@@ -426,21 +428,20 @@ test('预订内容：2000 字可编码，编码长度不超过服务端记录上
   assert.ok(Array.from(text).length <= 2100, `编码后 ${Array.from(text).length} 字，超过 2100 的便签上限`);
 });
 
-test('待办：可拖动排序、右键隐藏，并提供隐藏列表', () => {
+test('待办项：可拖动、右键隐藏，并提供隐藏列表', () => {
   assert.ok(SOURCE.includes('TODO_PREFS_KEY'), '排序/隐藏要持久化');
   assert.ok(SOURCE.includes('function loadTodoPrefs') && SOURCE.includes('function saveTodoPrefs'), '要有读写本地偏好');
-  assert.ok(SOURCE.includes('function todoLineKey'), '按行隐藏要用卡片+行文本当键');
-  assert.ok(SOURCE.includes('hiddenLines'), '隐藏的行要持久化');
+  assert.ok(SOURCE.includes('function todoLineKey'), '隐藏项要用 id + 文本当键');
+  assert.ok(SOURCE.includes('hiddenLines'), '旧的隐藏偏好字段仍可迁移');
   assert.ok(SOURCE.includes('onDragStart') && SOURCE.includes('onDrop') && SOURCE.includes('onDragOver'), '拖动事件要接上');
-  assert.ok(SOURCE.includes('draggable'), '待办行要可拖动');
+  assert.ok(SOURCE.includes('draggable'), '待办项要可拖动');
   assert.ok(SOURCE.includes('onContextMenu'), '右键要能唤出菜单');
-  assert.ok(SOURCE.includes("className: 'dw-line-menu'"), '行上右键要有菜单');
-  assert.ok(SOURCE.includes("t('hideThis')") && SOURCE.includes("t('hideCard')"), '菜单要能隐藏一行或整张');
-  assert.ok(SOURCE.includes('dw-hidden-list'), '隐藏列表要能列出来');
-  assert.ok(SOURCE.includes("t('showHiddenList')"), '要有显示隐藏的入口');
-  assert.ok(SOURCE.includes('showHidden'), '隐藏列表要能切换');
+  assert.ok(SOURCE.includes("className: 'dw-line-menu'"), '待办项右键要有菜单');
+  assert.ok(SOURCE.includes("t('hideThis')") && !SOURCE.includes("t('hideCard')"), '单项菜单只保留「隐藏这一条」');
+  assert.ok(SOURCE.includes('dw-hidden-list') && SOURCE.includes('dw-hidden-tray'), '隐藏列表要能列出来');
+  assert.ok(SOURCE.includes("t('hiddenList')") && SOURCE.includes('showHidden'), '隐藏列表要能切换');
   const dict = applyPlugin().dictionaries['dsh-ding-wall'];
-  for (const key of ['hide', 'unhide', 'hiddenList', 'showHiddenList', 'backToTodos', 'hiddenEmpty', 'dragHint']) {
+  for (const key of ['hide', 'unhide', 'hiddenList', 'backToTodos', 'hiddenEmpty', 'dragHint']) {
     assert.equal(typeof dict.zh[key], 'string', 'zh.' + key);
     assert.equal(typeof dict.en[key], 'string', 'en.' + key);
   }
